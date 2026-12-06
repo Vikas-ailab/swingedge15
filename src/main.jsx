@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Search, RefreshCw, Star, StarOff, TrendingUp, ShieldAlert, Clock3, Download, Settings2, Activity, Wifi } from 'lucide-react'
 import './style.css'
@@ -28,6 +28,7 @@ function App() {
   const [top5, setTop5] = useState([])
   const [top5Busy, setTop5Busy] = useState(false)
   const [top5Meta, setTop5Meta] = useState('')
+  const top5PollRef = useRef(0)
   const [btSymbols, setBtSymbols] = useState('RELIANCE,HDFCBANK,ICICIBANK,INFY,TCS,SBIN,LT,BEL')
   const [btBusy, setBtBusy] = useState(false)
   const [btResult, setBtResult] = useState(null)
@@ -86,14 +87,35 @@ async function load(sym=symbol) {
     } catch(e) { setScanErrors([{symbol:'API',error:e.message}]) }
     finally { setScanBusy(false) }
   }
-  async function loadTop5() {
-    setTop5Busy(true); setTop5Meta('');
+  async function loadTop5(force=false) {
+    const runId = ++top5PollRef.current;
+    setTop5Busy(true);
     try {
-      const res = await fetch(`${API}/top5?limit=50`); const body = await res.json();
+      const res = await fetch(`${API}/top5?limit=50${force ? '&refresh=true' : ''}`);
+      const body = await res.json();
       if (!res.ok) throw new Error(body.detail || 'Top 5 scan failed');
-      setTop5(body.recommendations || []); setTop5Meta(`${body.scanned_symbols} symbols scanned · ${body.qualified_candidates} qualified · ${new Date(body.as_of).toLocaleString()}`);
-      if (body.universe_note) setTop5Meta(`${body.universe_note} ${body.refresh_note || ''}`);
-    } catch(e) { setTop5Meta(e.message); } finally { setTop5Busy(false); }
+      if (Array.isArray(body.recommendations)) setTop5(body.recommendations);
+      const total = body.total_symbols || 500;
+      const scanned = body.scanned_symbols || 0;
+      setTop5Meta(body.running ? `Scanning ${scanned} of ${total} stocks · ${body.qualified_candidates || 0} qualifying candidates so far` : `${scanned} stocks scanned · ${body.qualified_candidates || 0} qualified · Updated ${body.as_of ? new Date(body.as_of).toLocaleString() : 'just now'}`);
+      let state = body;
+      while (state.running && top5PollRef.current === runId) {
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        const statusRes = await fetch(`${API}/top5/status`);
+        const next = await statusRes.json();
+        if (!statusRes.ok) throw new Error(next.detail || 'Unable to check scan progress');
+        state = next;
+        if (Array.isArray(state.recommendations)) setTop5(state.recommendations);
+        const done = state.scanned_symbols || 0;
+        const count = state.total_symbols || total;
+        setTop5Meta(state.running ? `Scanning ${done} of ${count} stocks · ${state.qualified_candidates || 0} qualifying candidates so far` : `${done} stocks scanned · ${state.qualified_candidates || 0} qualified · Updated ${state.as_of ? new Date(state.as_of).toLocaleString() : 'just now'}`);
+      }
+      if (state.errors?.length && top5PollRef.current === runId) setTop5Meta(old => `${old} · ${state.errors.length} data-source errors`);
+    } catch(e) {
+      if (top5PollRef.current === runId) setTop5Meta(`Scan status: ${e.message}`);
+    } finally {
+      if (top5PollRef.current === runId) setTop5Busy(false);
+    }
   }
   async function runBacktest() {
     const symbols = [...new Set(btSymbols.split(/[ ,\n]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
@@ -104,17 +126,20 @@ async function load(sym=symbol) {
       const body = await res.json(); if (!res.ok) throw new Error(body.detail || 'Backtest failed'); setBtResult(body);
     } catch(e) { setBtError(e.message); } finally { setBtBusy(false); }
   }
-  useEffect(() => { if (tab === 'top5') loadTop5(); }, [tab]);
-  useEffect(() => { if (tab !== 'top5' || !auto) return; const id = setInterval(loadTop5, Math.max(30, intervalSec)*1000); return () => clearInterval(id); }, [tab, auto, intervalSec]);
+  useEffect(() => {
+    if (tab === 'top5') loadTop5();
+    else top5PollRef.current += 1;
+    return () => { top5PollRef.current += 1; };
+  }, [tab]);
   function exportCSV() {
     const rows = scanResults.map(r=>[r.symbol,r.price,r.score,r.signal,r.target_10pct,r.indicative_stop,r.rsi14,r.return_20d_pct].join(','))
     const blob = new Blob([['Symbol,Price,Score,Signal,10% Target,Indicative Stop,RSI14,20D Return %',...rows].join('\\n')], {type:'text/csv'})
-    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='swingedge15-scan.csv'; a.click(); URL.revokeObjectURL(url)
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='swingedge-scan.csv'; a.click(); URL.revokeObjectURL(url)
   }
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand-mark"><TrendingUp size={23}/></div>
-      <div className="brand"><b>SwingEdge <span>15</span></b><small>NIFTY 500 · SWING RESEARCH</small></div>
+      <div className="brand"><b>SwingEdge</b><small>NIFTY 500 · MARKET RESEARCH</small></div>
       <button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} aria-label="Settings"><Settings2 size={20}/></button>
     </header>
     {showSettings && <section className="settings panel">
@@ -127,19 +152,19 @@ async function load(sym=symbol) {
     <main>
       <section className="hero">
         <div className="eyebrow"><span className="live-dot"></span> RULE-BASED MARKET SCANNER</div>
-        <h1>Find your next<br/><em>15-day setup.</em></h1>
-        <p>Research Nifty 500 stocks for momentum, trend strength and a potential 10% move.</p>
-        <div className="hero-stat-row"><div><strong>10%</strong><span>Target reference</span></div><div><strong>15D</strong><span>Trading horizon</span></div><div><strong>500</strong><span>Universe focus</span></div></div>
+        <h1>Find your next<br/><em>trading opportunity.</em></h1>
+        <p>Screen Nifty 500 stocks for momentum, trend strength and technically defined opportunities.</p>
+        <div className="hero-stat-row"><div><strong>500</strong><span>Stocks tracked</span></div><div><strong>Daily</strong><span>Technical research</span></div><div><strong>Rule-based</strong><span>Signal framework</span></div></div>
       </section>
       <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
-        <div className="section-title">Daily Top 5 <span className="pill">Research shortlist</span></div>
+        <div className="section-title">Top opportunities <span className="pill">Research shortlist</span></div>
         <p className="muted">Candidates are ranked using the current technical rules. A historical hit rate appears only after you run a backtest with at least 30 out-of-sample trades for that symbol.</p>
-        <button className="primary-btn full" onClick={loadTop5} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Scanning…</>:<><Activity size={16}/> Refresh Top 5</>}</button>
+        <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating shortlist…</>:<><Activity size={16}/> Refresh shortlist</>}</button>
         {top5Meta && <p className="muted tiny">{top5Meta}</p>}
         {top5.length===0 && !top5Busy && <p className="muted">No qualifying candidates returned. This is preferable to forcing weak trades.</p>}
         <div className="result-list">{top5.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{i+1}. {r.symbol}<small>{r.historical_probability_available?`OOS target hit rate ${r.historical_validation.target_hit_rate_pct}% · n=${r.historical_validation.trades}`:'Historical probability not validated'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}</span></button>)}</div>
-        <p className="muted tiny">This endpoint scans up to 50 symbols per request, not all 500. Free-source refresh is not a live exchange feed.</p>
+        <p className="muted tiny">The shortlist updates automatically as the background scan progresses. Data comes from a free daily-candle source and is not a live exchange feed.</p>
       </section>}
       {tab==='backtest' && <section className="panel">
         <div className="section-title">Strategy backtest <span className="pill">5 years · 15 sessions</span></div>
@@ -238,7 +263,7 @@ async function load(sym=symbol) {
       </section>
 
       {tab==='watchlist' && <section className="panel"><div className="section-title">Your watchlist</div><p className="muted">Saved on this device.</p>{watchlist.length===0?<p className="muted">No saved stocks yet. Add one from Analyze.</p>:watchlist.map(s=><div className="watch-row" key={s}><button onClick={()=>{setTab('analyze');setQuery(s);load(s)}}><b>{s}</b><small>Open analysis</small></button><button className="icon-btn" onClick={()=>toggleWatch(s)} aria-label={`Remove ${s}`}><StarOff size={17}/></button></div>)}</section>}
-      <section className="disclaimer"><ShieldAlert size={17}/><p><b>Research tool, not a promise.</b> A 10% return within 15 days cannot be guaranteed. Validate signals, liquidity, news and price with your broker before acting.</p></section>
+      <section className="disclaimer"><ShieldAlert size={17}/><p><b>Research tool, not a promise.</b> Targets are reference levels, not forecasts. Validate signals, liquidity, news and price with your broker before acting.</p></section>
     </main>
     <footer><span><Wifi size={13}/> Free-source mode</span><span>{lastUpdated ? `Checked ${lastUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : 'Waiting for data'}</span></footer>
   </div>
