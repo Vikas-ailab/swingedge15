@@ -138,7 +138,7 @@ async function load(sym=symbol) {
   }
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand-mark" aria-label="SwingEdge symbol"><svg viewBox="0 0 40 40" role="img" aria-hidden="true"><path d="M8 29V21M16 29V15M24 29V10" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"/><path d="m8 17 8-7 7 3 9-9" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/><path d="M26 4h6v6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+      <div className="brand-mark" aria-label="SwingEdge symbol"><svg viewBox="0 0 40 40" role="img" aria-hidden="true"><path d="M8 29 18 19 24 24 34 12" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M26 12h8v8" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
       <div className="brand"><b>SwingEdge</b></div>
       <button className="icon-btn" onClick={()=>setShowSettings(v=>!v)} aria-label="Settings"><Settings2 size={20}/></button>
     </header>
