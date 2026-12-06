@@ -150,6 +150,9 @@ async function load(sym=symbol) {
       <p className="muted tiny">Refresh frequency is not the same as data freshness. This free source uses daily candles and does not provide guaranteed millisecond/live exchange data.</p>
     </section>}
     <main>
+      <section className="hero hero-compact">
+        <h1>Find your next<br/><em>trading opportunity.</em></h1>
+      </section>
       <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
         <div className="section-title">Top 5 opportunities</div>
