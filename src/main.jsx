@@ -150,25 +150,17 @@ async function load(sym=symbol) {
       <p className="muted tiny">Refresh frequency is not the same as data freshness. This free source uses daily candles and does not provide guaranteed millisecond/live exchange data.</p>
     </section>}
     <main>
-      <section className="hero">
-        <div className="eyebrow"><span className="live-dot"></span> RULE-BASED MARKET SCANNER</div>
-        <h1>Find your next<br/><em>trading opportunity.</em></h1>
-        <p>Screen Nifty 500 stocks for momentum, trend strength and technically defined opportunities.</p>
-        <div className="hero-stat-row"><div><strong>500</strong><span>Stocks tracked</span></div><div><strong>Daily</strong><span>Technical research</span></div><div><strong>Rule-based</strong><span>Signal framework</span></div></div>
-      </section>
       <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
-        <div className="section-title">Top opportunities <span className="pill">Research shortlist</span></div>
-        <p className="muted">Candidates are ranked using the current technical rules. A historical hit rate appears only after you run a backtest with at least 30 out-of-sample trades for that symbol.</p>
+        <div className="section-title">Top 5 opportunities</div>
         <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating shortlist…</>:<><Activity size={16}/> Refresh shortlist</>}</button>
         {top5Meta && <p className="muted tiny">{top5Meta}</p>}
         {top5.length===0 && !top5Busy && <p className="muted">No qualifying candidates returned. This is preferable to forcing weak trades.</p>}
         <div className="result-list">{top5.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{i+1}. {r.symbol}<small>{r.historical_probability_available?`OOS target hit rate ${r.historical_validation.target_hit_rate_pct}% · n=${r.historical_validation.trades}`:'Historical probability not validated'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}</span></button>)}</div>
-        <p className="muted tiny">The shortlist updates automatically as the background scan progresses. Data comes from a free daily-candle source and is not a live exchange feed.</p>
       </section>}
       {tab==='backtest' && <section className="panel">
         <div className="section-title">Strategy backtest <span className="pill">5 years · 15 sessions</span></div>
-        <p className="muted">Runs a historical simulation using a 10% target, 2× ATR stop, minimum score 68, next-session-open entries, 30 bps round-trip cost assumption, and chronological 70/30 development/out-of-sample split. Up to 30 symbols per run.</p>
+        <p className="muted tiny">5-year simulation · 10% target · 2× ATR stop · costs included · up to 30 symbols.</p>
         <label className="field-label">NSE symbols (comma-separated)</label><textarea value={btSymbols} onChange={e=>setBtSymbols(e.target.value)} rows="3" placeholder="RELIANCE, INFY, BEL…"/>
         <button className="primary-btn full" onClick={runBacktest} disabled={btBusy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
         {btError && <p className="error-inline">{btError}</p>}
@@ -228,44 +220,10 @@ async function load(sym=symbol) {
         {scanErrors.map((e,i)=><p className="error-inline" key={i}>{e.symbol}: {e.error}</p>)}
       </section>}
       
-      <section className="panel">
-        <div className="section-title">📊 All Trade Signals</div>
-
-        <div className="section-title">🐂 ENTER — Score above 80</div>
-        <div className="result-list">
-          {[...scanResults].filter(r => r.score > 80).sort((a, b) => b.score - a.score).map(r =>
-            <button className="result-row" key={`enter-${r.symbol}`}
-              onClick={() => { setTab('analyze'); setQuery(r.symbol); load(r.symbol); }}>
-              <span className="result-symbol">{r.symbol}<small>🐂 ENTER</small></span>
-              <span className="result-metrics"><b>{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span>
-              <span className="score good">{r.score}</span>
-            </button>
-          )}
-          {scanResults.filter(r => r.score > 80).length === 0 &&
-            <p className="muted">No ENTER signals in the current scan.</p>}
-        </div>
-
-        <div className="section-title">🔭 KEEP ON RADAR — Score 50–80</div>
-        <div className="result-list">
-          {[...scanResults].filter(r => r.score >= 50 && r.score <= 80).sort((a, b) => b.score - a.score).map(r =>
-            <button className="result-row" key={`radar-${r.symbol}`}
-              onClick={() => { setTab('analyze'); setQuery(r.symbol); load(r.symbol); }}>
-              <span className="result-symbol">{r.symbol}<small>🔭 KEEP ON RADAR</small></span>
-              <span className="result-metrics"><b>{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span>
-              <span className="score mid">{r.score}</span>
-            </button>
-          )}
-          {scanResults.filter(r => r.score >= 50 && r.score <= 80).length === 0 &&
-            <p className="muted">No KEEP ON RADAR signals in the current scan.</p>}
-        </div>
-
-        <p className="muted">Lists show qualifying stocks from your current Scan results. Run Scan to refresh them.</p>
-      </section>
-
       {tab==='watchlist' && <section className="panel"><div className="section-title">Your watchlist</div><p className="muted">Saved on this device.</p>{watchlist.length===0?<p className="muted">No saved stocks yet. Add one from Analyze.</p>:watchlist.map(s=><div className="watch-row" key={s}><button onClick={()=>{setTab('analyze');setQuery(s);load(s)}}><b>{s}</b><small>Open analysis</small></button><button className="icon-btn" onClick={()=>toggleWatch(s)} aria-label={`Remove ${s}`}><StarOff size={17}/></button></div>)}</section>}
-      <section className="disclaimer"><ShieldAlert size={17}/><p><b>Research tool, not a promise.</b> Targets are reference levels, not forecasts. Validate signals, liquidity, news and price with your broker before acting.</p></section>
+      <section className="disclaimer"><ShieldAlert size={15}/><p>Research only. Targets are reference levels, not forecasts. Verify price, liquidity and news before trading.</p></section>
     </main>
-    <footer><span><Wifi size={13}/> Free-source mode</span><span>{lastUpdated ? `Checked ${lastUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : 'Waiting for data'}</span></footer>
+    <footer><span><Wifi size={13}/> Daily data · May be delayed</span><span>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : 'Awaiting data'}</span></footer>
   </div>
 }
 function StockCard({data:d,saved,toggleWatch,loading,refresh,lastUpdated}) {
