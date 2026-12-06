@@ -1,7 +1,7 @@
 {
-  "name": "SwingEdge 15",
+  "name": "SwingEdge",
   "short_name": "SwingEdge",
-  "description": "Nifty 500 swing-trade research",
+  "description": "SwingEdge technical market research and stock analysis",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#101827",
