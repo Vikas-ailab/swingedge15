@@ -93,3 +93,15 @@ body, button, input, select, textarea {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 5px 16px rgba(0,0,0,.18);
 }
 .brand-mark svg { width: 29px; height: 29px; display: block; }
+
+/* Minimal premium SwingEdge monogram */
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #142b2a;
+  border: 1px solid rgba(112,230,178,.16);
+  color: #82d9b5;
+  box-shadow: none;
+}
+.brand-mark svg { width: 27px; height: 27px; display: block; }
