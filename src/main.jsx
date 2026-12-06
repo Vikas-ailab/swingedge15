@@ -152,6 +152,7 @@ async function load(sym=symbol) {
     <main>
       <section className="hero hero-compact">
         <h1>Find your next<br/><em>trading opportunity.</em></h1>
+        <p>Research-driven stock analysis and trading opportunities across the Nifty 500.</p>
       </section>
       <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
