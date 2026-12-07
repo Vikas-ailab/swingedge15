@@ -233,7 +233,9 @@ async function load(sym=symbol) {
     }, ...current]);
   }
   function addManualJournalStock(stock) {
-    const sym = (typeof stock === 'string' ? stock : stock.symbol || '').trim().toUpperCase().replace('.NS','');
+    const raw = (typeof stock === 'string' ? stock : stock.symbol || '').trim();
+    const knownSymbols = {'CHOICE INTERNATIONAL':'CHOICEIN','CHOICE INTERNATIONAL LIMITED':'CHOICEIN'};
+    const sym = (knownSymbols[raw.toUpperCase()] || raw).toUpperCase().replace('.NS','');
     if (!sym) return;
     if (journal.some(t=>t.symbol===sym && t.status!=='Closed')) { setJournalSearch(''); setJournalSuggestions([]); return; }
     const today = localToday();
@@ -319,10 +321,10 @@ async function load(sym=symbol) {
         </div>
         <div className="journal-manual-add">
           <div className="section-title">Track another stock</div>
-          <p className="muted tiny">Add any NSE-listed stock, even if it is not in today's Top 5.</p>
+          <p className="muted tiny">Add any NSE-listed stock, even if it is not in today's Top 5. If it doesn't appear in search, enter its NSE ticker (Choice International: CHOICEIN).</p>
           <div className="journal-search-wrap">
-            <input value={journalSearch} onChange={e=>setJournalSearch(e.target.value)} placeholder="Search company name or NSE ticker (e.g. Choice International)" onKeyDown={e=>{if(e.key==='Enter' && journalSuggestions.length) addManualJournalStock(journalSuggestions[0]);}}/>
-            <button className="secondary-btn" onClick={()=>addManualJournalStock(journalSearch)}>Add ticker</button>
+            <input value={journalSearch} onChange={e=>setJournalSearch(e.target.value)} placeholder="Search company or NSE ticker (e.g. CHOICEIN)" onKeyDown={e=>{if(e.key==='Enter' && journalSuggestions.length) addManualJournalStock(journalSuggestions[0]);}}/>
+            <button className="secondary-btn" onClick={()=>addManualJournalStock(journalSearch)}>Add stock</button>
             {journalSuggestions.length>0 && <div className="journal-suggestions">{journalSuggestions.map(item=><button key={item.symbol} onClick={()=>addManualJournalStock(item)}><span>{item.name}</span><small>{item.symbol} · NSE</small></button>)}</div>}
           </div>
         </div>
