@@ -26,6 +26,7 @@ function App() {
   const [scanResults, setScanResults] = useState([])
   const [scanErrors, setScanErrors] = useState([])
   const [scanBusy, setScanBusy] = useState(false)
+  const [scanFilter, setScanFilter] = useState('all')
   const [showSettings, setShowSettings] = useState(false)
   const [top5, setTop5] = useState([])
   const [top5Busy, setTop5Busy] = useState(false)
@@ -160,7 +161,7 @@ async function load(sym=symbol) {
       const res = await fetch(`${API}/top5?limit=50${force ? '&refresh=true' : ''}`);
       const body = await res.json();
       if (!res.ok) throw new Error(body.detail || 'Top 5 scan failed');
-      if (Array.isArray(body.recommendations)) setTop5(body.recommendations);
+      if (Array.isArray(body.recommendations)) { setTop5(body.recommendations); setScanResults(body.recommendations); }
       const total = body.total_symbols || 500;
       const scanned = body.scanned_symbols || 0;
       setTop5Meta(body.running ? `Scanning ${scanned} of ${total} stocks · ${body.qualified_candidates || 0} qualifying candidates so far` : `${scanned} stocks scanned · ${body.qualified_candidates || 0} qualified · Updated ${body.as_of ? new Date(body.as_of).toLocaleString() : 'just now'}`);
@@ -171,7 +172,7 @@ async function load(sym=symbol) {
         const next = await statusRes.json();
         if (!statusRes.ok) throw new Error(next.detail || 'Unable to check scan progress');
         state = next;
-        if (Array.isArray(state.recommendations)) setTop5(state.recommendations);
+        if (Array.isArray(state.recommendations)) { setTop5(state.recommendations); setScanResults(state.recommendations); }
         const done = state.scanned_symbols || 0;
         const count = state.total_symbols || total;
         setTop5Meta(state.running ? `Scanning ${done} of ${count} stocks · ${state.qualified_candidates || 0} qualifying candidates so far` : `${done} stocks scanned · ${state.qualified_candidates || 0} qualified · Updated ${state.as_of ? new Date(state.as_of).toLocaleString() : 'just now'}`);
@@ -193,7 +194,7 @@ async function load(sym=symbol) {
     } catch(e) { setBtError(e.message); } finally { setBtBusy(false); }
   }
   useEffect(() => {
-    if (tab === 'top5' || tab === 'journal') {
+    if (tab === 'top5' || tab === 'journal' || tab === 'scan') {
       if (!top5.length) loadTop5();
     } else top5PollRef.current += 1;
     return () => { top5PollRef.current += 1; };
@@ -297,7 +298,7 @@ async function load(sym=symbol) {
         <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating shortlist…</>:<><Activity size={16}/> Refresh shortlist</>}</button>
         {top5Meta && <p className="muted tiny">{top5Meta}</p>}
         {top5.length===0 && !top5Busy && <p className="muted">No qualifying candidates returned. This is preferable to forcing weak trades.</p>}
-        <div className="result-list">{top5.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{i+1}. {r.symbol}<small>{r.historical_probability_available?`OOS target hit rate ${r.historical_validation.target_hit_rate_pct}% · n=${r.historical_validation.trades}`:'Historical probability not validated'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}</span></button>)}</div>
+        <div className="result-list">{top5.slice(0,5).map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{i+1}. {r.symbol}<small>{r.historical_probability_available?`OOS target hit rate ${r.historical_validation.target_hit_rate_pct}% · n=${r.historical_validation.trades}`:'Historical probability not validated'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}</span></button>)}</div>
       </section>}
       {tab==='backtest' && <section className="panel">
         <div className="section-title">Strategy backtest <span className="pill">5 years · 15 sessions</span></div>
@@ -427,12 +428,23 @@ async function load(sym=symbol) {
 
       </>}
       {tab==='scan' && <section className="panel scan-panel">
-        <div className="section-title">Batch scan <span className="pill">Up to 50</span></div>
-        <p className="muted">Enter comma-separated Nifty 500 symbols. Free data providers may rate-limit larger scans.</p>
-        <textarea value={scanSymbols} onChange={e=>setScanSymbols(e.target.value)} rows="3" placeholder="RELIANCE, INFY, BEL..."/>
-        <button className="primary-btn full" onClick={scan} disabled={scanBusy}>{scanBusy?<><RefreshCw className="spin" size={16}/> Scanning…</>:<><Activity size={16}/> Scan symbols</>}</button>
-        {scanResults.length>0 && <><div className="scan-head"><b>{scanResults.length} results</b><button className="text-btn" onClick={exportCSV}><Download size={15}/> CSV</button></div><div className="result-list">{scanResults.map(r=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{r.symbol}<small>{r.signal}</small></span><span className="result-metrics"><b>{fmt(r.price)}</b><small>Score {r.score}/90</small></span><span className={`score ${r.score>=68?'good':r.score>=48?'mid':'bad'}`}>{r.score}</span></button>)}</div></>}
+        <div className="section-title">Nifty 500 market scan <span className="pill">Automatic</span></div>
+        <p className="muted tiny">SwingEdge scans the current Nifty 500 universe using its existing technical score and qualification rules. No ticker entry required.</p>
+        <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Scanning Nifty 500…</>:<><Activity size={16}/> Refresh full-market scan</>}</button>
+        {top5Meta && <p className="muted tiny">{top5Meta}</p>}
+        <div className="scan-filters">
+          <button className={scanFilter==='all'?'active':''} onClick={()=>setScanFilter('all')}>All candidates</button>
+          <button className={scanFilter==='ready'?'active':''} onClick={()=>setScanFilter('ready')}>Entry ready</button>
+          <button className={scanFilter==='near'?'active':''} onClick={()=>setScanFilter('near')}>Near entry</button>
+        </div>
+        {(() => {
+          const filtered = scanResults.filter(r => scanFilter==='ready' ? r.entry_ready : scanFilter==='near' ? !r.entry_ready : true);
+          return <><div className="scan-head"><b>{filtered.length} qualifying candidates</b>{scanResults.length>0 && <button className="text-btn" onClick={exportCSV}><Download size={15}/> CSV</button>}</div>
+          {filtered.length===0 ? <p className="muted">{top5Busy?'Results will appear as the scan progresses.':'No candidates in this category yet. Refresh the full-market scan to update results.'}</p> :
+          <div className="result-list">{filtered.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{r.symbol}<small>{r.entry_ready?'ENTRY READY':r.signal || 'WAIT'} · {r.as_of || 'Latest available session'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Stop ₹{fmt(r.indicative_stop)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}/90</span></button>)}</div>}</>;
+        })()}
         {scanErrors.map((e,i)=><p className="error-inline" key={i}>{e.symbol}: {e.error}</p>)}
+        <p className="muted tiny">Daily-candle data from the available provider may be delayed. The existing 90-point score and entry rules are unchanged.</p>
       </section>}
       
       {tab==='watchlist' && <section className="panel"><div className="section-title">Your watchlist</div><p className="muted">Saved on this device.</p>{watchlist.length===0?<p className="muted">No saved stocks yet. Add one from Analyze.</p>:watchlist.map(s=><div className="watch-row" key={s}><button onClick={()=>{setTab('analyze');setQuery(s);load(s)}}><b>{s}</b><small>Open analysis</small></button><button className="icon-btn" onClick={()=>toggleWatch(s)} aria-label={`Remove ${s}`}><StarOff size={17}/></button></div>)}</section>}
