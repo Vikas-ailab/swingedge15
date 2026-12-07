@@ -40,6 +40,7 @@ function App() {
   const [btBusy, setBtBusy] = useState(false)
   const [btResult, setBtResult] = useState(null)
   const [btError, setBtError] = useState('')
+  const btAutoRunRef = useRef(false)
   const [scoreHistory, setScoreHistory] = useState(() => {
     try { return JSON.parse(localStorage.getItem('swingedge-score-history-v1') || '{}') } catch { return {} }
   })
@@ -226,6 +227,20 @@ async function load(sym=symbol) {
     } else top5PollRef.current += 1;
     return () => { top5PollRef.current += 1; };
   }, [tab]);
+  useEffect(() => {
+    if (tab !== 'backtest' || btSource !== 'top20') {
+      btAutoRunRef.current = false;
+      return;
+    }
+    if (top5Busy || btBusy || btResult || btError || btAutoRunRef.current) return;
+    const readySymbols = [...new Set([...scanResults]
+      .sort((a,b)=>Number(b.score??-1)-Number(a.score??-1))
+      .slice(0,20).map(item=>item.symbol).filter(Boolean))];
+    if (!readySymbols.length) return;
+    btAutoRunRef.current = true;
+    runBacktest();
+  }, [tab, btSource, top5Busy, btBusy, btResult, btError, scanResults]);
+
   const localToday = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -347,8 +362,8 @@ async function load(sym=symbol) {
         <p className="muted tiny">Up to 30 stocks · 5 years · 10% target · 2× ATR stop · 15-session holding window · estimated costs included.</p>
         <button className="primary-btn full" onClick={runBacktest} disabled={btBusy || top5Busy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
         {btError && <p className="error-inline">{btError}</p>}
-        {btResult && <><div className="section-title">Out-of-sample pooled summary</div><div className="metrics-grid">{[['Trades',btResult.portfolio_summary?.trades],['Target hit rate',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':`${btResult.portfolio_summary.target_hit_rate_pct}%`],['95% hit-rate interval',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>`${x}%`).join('–')||'—'],['Avg net return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':`${btResult.portfolio_summary.avg_net_return_pct}%`],['Profit factor',btResult.portfolio_summary?.profit_factor??'—']].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v??'—'}</b></div>)}</div>
-          <div className="section-title">Per-symbol results</div>{btResult.results.map(r=><div className="watch-row" key={r.symbol}><div><b>{r.symbol}</b><small>OOS: {r.out_of_sample?.trades||0} trades · hit rate {r.out_of_sample?.target_hit_rate_pct==null?'—':`${r.out_of_sample.target_hit_rate_pct}%`} · avg net {r.out_of_sample?.avg_net_return_pct==null?'—':`${r.out_of_sample.avg_net_return_pct}%`}</small></div></div>)}{btResult.errors.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}<p className="muted tiny">{btResult.validation}</p></>}
+        {btResult && <><div className="section-title">Out-of-sample results · unseen 30%</div><div className="metrics-grid">{[['Trades',btResult.portfolio_summary?.trades],['Target hit rate',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':`${btResult.portfolio_summary.target_hit_rate_pct}%`],['95% hit-rate interval',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>`${x}%`).join('–')||'—'],['Avg net return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':`${btResult.portfolio_summary.avg_net_return_pct}%`],['Profit factor',btResult.portfolio_summary?.profit_factor??'—']].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v??'—'}</b></div>)}</div>
+          <div className="section-title">Five-year results by stock</div>{btResult.results.map(r=><div className="watch-row" key={r.symbol}><div><b>{r.symbol}</b><small>Full period: {r.full_period?.trades ?? '—'} trades · avg {r.full_period?.avg_net_return_pct==null?'—':`${r.full_period.avg_net_return_pct}%`} / trade · max DD {r.full_period?.max_drawdown_pct==null?'—':`${r.full_period.max_drawdown_pct}%`}<br/>Out-of-sample: {r.out_of_sample?.trades||0} trades · target hit {r.out_of_sample?.target_hit_rate_pct==null?'—':`${r.out_of_sample.target_hit_rate_pct}%`} · avg {r.out_of_sample?.avg_net_return_pct==null?'—':`${r.out_of_sample.avg_net_return_pct}%`} / trade · profit factor {r.out_of_sample?.profit_factor??'—'}</small></div></div>)}{btResult.errors.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}<p className="muted tiny">{btResult.validation}</p><p className="muted tiny">Scope: current Top 20 shortlist tested against historical prices. This is not a point-in-time Nifty 500 universe test; stocks that later left the index are not included. Per-trade returns are not a portfolio return because trades can overlap.</p></>}
       </section>}
       {tab==='journal' && <section className="panel journal-panel">
         <div className="journal-intro">
