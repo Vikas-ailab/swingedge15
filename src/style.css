@@ -398,3 +398,23 @@ main { width: 100%; }
  .journal-question .primary-btn,.journal-question .secondary-btn{min-width:0;padding:10px 8px}
  .journal-result-grid{gap:7px}
 }
+
+
+/* Journal follow-up controls */
+.journal-manual-add{margin:18px 0 22px;padding:14px;border:1px solid #293b50;border-radius:14px;background:#111e2e}
+.journal-manual-add .section-title{margin:0 0 5px}
+.journal-search-wrap{position:relative;display:flex;gap:8px;margin-top:10px}
+.journal-search-wrap>input{flex:1;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #34465c;border-radius:9px;background:#0d1724;color:#eef3f8;font:inherit;font-size:12px}
+.journal-search-wrap>.secondary-btn{white-space:nowrap}
+.journal-suggestions{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 5px);max-height:220px;overflow:auto;border:1px solid #34465c;border-radius:10px;background:#152438;box-shadow:0 12px 28px #0008}
+.journal-suggestions button{display:flex;width:100%;justify-content:space-between;gap:10px;padding:11px 12px;border:0;border-bottom:1px solid #293b50;background:transparent;color:#eef3f8;text-align:left}
+.journal-suggestions button:last-child{border-bottom:0}
+.journal-suggestions button span{font-size:11px}
+.journal-suggestions button small{color:#91a1b5;font-size:10px}
+.journal-open-position{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.journal-open-position>div{display:flex;flex-direction:column;gap:5px;padding:10px 8px;border:1px solid #293b50;border-radius:9px;background:#101a29;min-width:0}
+.journal-open-position span{font-size:8px;letter-spacing:.07em;color:#91a1b5}
+.journal-open-position b{font-size:11px;color:#e7eef6;overflow-wrap:anywhere}
+.journal-exit-toggle{margin:2px 0 0}
+.journal-exit-editor{margin-top:8px;padding-top:8px;border-top:1px solid #293b50}
+@media(max-width:480px){.journal-search-wrap{flex-wrap:wrap}.journal-search-wrap>input{flex-basis:100%}.journal-search-wrap>.secondary-btn{width:100%}.journal-open-position{gap:6px}.journal-open-position>div{padding:9px 6px}}
