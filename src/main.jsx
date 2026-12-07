@@ -32,7 +32,7 @@ function App() {
   const [top5Busy, setTop5Busy] = useState(false)
   const [top5Meta, setTop5Meta] = useState('')
   const top5PollRef = useRef(0)
-  const [btSource, setBtSource] = useState('top20')
+  const [btSource, setBtSource] = useState('manual')
   const [btSymbols, setBtSymbols] = useState('')
   const [btSearchQuery, setBtSearchQuery] = useState('')
   const [btSearchSuggestions, setBtSearchSuggestions] = useState([])
