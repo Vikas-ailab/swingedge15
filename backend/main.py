@@ -244,7 +244,16 @@ def analyze_symbol(symbol: str, include_fundamentals: bool = False, use_cache: b
         (prior20 is not None and latest >= prior20 * .97, 8, "Near/above 20-day breakout level", "Not near a 20-day breakout"),
         (prior60 is not None and latest >= prior60 * .95, 8, "Near 60-day high", "Meaningful overhead resistance may remain"),
     ]
+    score_breakdown = []
     for condition, points, positive, negative in checks:
+        score_breakdown.append({
+            "name": positive,
+            "points_earned": points if condition else 0,
+            "points_possible": points,
+            "passed": bool(condition),
+            "status": "Passed" if condition else "Not met",
+            "reason": positive if condition else negative,
+        })
         if condition:
             score += points
             reasons.append(positive)
@@ -288,7 +297,8 @@ def analyze_symbol(symbol: str, include_fundamentals: bool = False, use_cache: b
         "change_pct": round((latest/previous-1)*100, 2) if previous else 0,
         "as_of": hist.index[-1].strftime("%Y-%m-%d"),
         "data_interval": "daily candles", "data_source": "Yahoo Finance via yfinance",
-        "score": score, "adjusted_score": adjusted_score, "sentiment_adjustment": sentiment_adjustment,
+        "score": score, "score_max": 90, "score_breakdown": score_breakdown,
+        "adjusted_score": adjusted_score, "sentiment_adjustment": sentiment_adjustment,
         "signal": label, "entry_ready": entry_ready, "entry_status": label,
         "entry_reasons": entry_reasons, "entry_warnings": entry_warnings,
         "target_10pct": round(latest*1.10, 2),
