@@ -81,6 +81,9 @@ async function load(sym=symbol) {
   const journalWins = closedJournal.filter(t => Number(t.exitPrice) > Number(t.entryPrice))
   const journalPnl = closedJournal.reduce((sum,t) => sum + (Number(t.exitPrice)-Number(t.entryPrice))*Number(t.quantity || 1), 0)
   const journalWinRate = closedJournal.length ? Math.round(journalWins.length / closedJournal.length * 100) : 0
+  const resolvedCalls = journal.filter(t => t.callOutcome && t.callOutcome !== 'Active')
+  const successfulCalls = resolvedCalls.filter(t => t.callOutcome === 'Target hit')
+  const callSuccessRate = resolvedCalls.length ? Math.round(successfulCalls.length / resolvedCalls.length * 100) : 0
   const suggestions = useMemo(() => query ? universe.filter(s=>s.includes(query.toUpperCase())).slice(0,8) : [], [query, universe])
   const saved = watchlist.includes(symbol)
   function toggleWatch(s=symbol) { setWatchlist(old => old.includes(s) ? old.filter(x=>x!==s) : [...old,s]) }
@@ -161,7 +164,7 @@ async function load(sym=symbol) {
       entryPrice: hasEntry ? entry : null, exitPrice: null,
       stopLoss: Number(journalDraft.stopLoss) || null, targetPrice: Number(journalDraft.targetPrice) || null,
       quantity: Math.max(1, Number(journalDraft.quantity) || 1),
-      status: hasEntry ? 'Open' : 'Awaiting entry'
+      status: hasEntry ? 'Open' : 'Awaiting entry', callOutcome: 'Active'
     }, ...current])
     setJournalDraft({symbol:'', score:'', referencePrice:'', entryPrice:'', stopLoss:'', targetPrice:'', quantity:'1'})
   }
@@ -217,7 +220,8 @@ async function load(sym=symbol) {
         <div className="section-title">Trade journal <span className="pill">Saved on this device</span></div>
         <div className="metrics-grid journal-stats">
           <div className="metric"><span>Closed trades</span><b>{closedJournal.length}</b></div>
-          <div className="metric"><span>Win rate</span><b>{closedJournal.length ? `${journalWinRate}%` : '—'}</b></div>
+          <div className="metric"><span>Call success</span><b>{resolvedCalls.length ? `${callSuccessRate}%` : '—'}</b></div>
+          <div className="metric"><span>Trade win rate</span><b>{closedJournal.length ? `${journalWinRate}%` : '—'}</b></div>
           <div className="metric"><span>Realised P&amp;L</span><b className={journalPnl >= 0 ? 'positive' : 'negative'}>₹{fmt(journalPnl)}</b></div>
         </div>
         <div className="section-title">Log an opportunity</div>
@@ -236,6 +240,11 @@ async function load(sym=symbol) {
         {journal.length===0 ? <p className="muted">No calls recorded yet. Use “Log opportunity” from a stock analysis to prefill the details.</p> : journal.map(t=><div className="journal-trade" key={t.id}>
           <div className="journal-trade-head"><div><b>{t.symbol}</b><small>{new Date(t.date).toLocaleDateString('en-IN')} · Score {t.score ?? '—'} · Reference ₹{fmt(t.referencePrice)}</small></div><span className={t.status==='Closed'?'pill':t.status==='Open'?'journal-open':'pill'}>{t.status}</span></div>
           <div className="journal-levels"><span>Stop ₹{fmt(t.stopLoss)}</span><span>Target ₹{fmt(t.targetPrice)}</span></div>
+          <label className="call-outcome-label">Call outcome
+            <select value={t.callOutcome || 'Active'} onChange={e=>updateJournal(t.id,{callOutcome:e.target.value})}>
+              <option>Active</option><option>Target hit</option><option>Stop hit</option><option>No follow-through</option>
+            </select>
+          </label>
           {t.status!=='Closed' ? <>
             <div className="journal-form-grid journal-edit-grid">
               <label>Entry price (₹)<input type="number" value={t.entryPrice ?? ''} onChange={e=>updateJournal(t.id,{entryPrice:e.target.value})} placeholder="Enter buy price"/></label>
@@ -249,7 +258,7 @@ async function load(sym=symbol) {
             </div>
           </> : <div className="journal-closed"><span>Entry ₹{fmt(t.entryPrice)} · Exit ₹{fmt(t.exitPrice)} · Qty {t.quantity}</span><b className={Number(t.exitPrice)>=Number(t.entryPrice)?'positive':'negative'}>₹{fmt((Number(t.exitPrice)-Number(t.entryPrice))*Number(t.quantity||1))} ({pct((Number(t.exitPrice)/Number(t.entryPrice)-1)*100)})</b><button className="text-btn" onClick={()=>setJournal(current=>current.filter(x=>x.id!==t.id))}>Delete</button></div>}
         </div>)}
-        <p className="muted tiny">Win rate is calculated from closed trades with an actual entry and exit. Journal data is stored in this browser on this device; clearing browser data or changing devices will not carry it over.</p>
+        <p className="muted tiny">Call success counts “Target hit” against all resolved calls. Trade win rate uses actual entry and exit prices. Journal data is stored in this browser on this device; clearing browser data or changing devices will not carry it over.</p>
       </section>}
       {tab==='analyze' && <>
         <section className="search-wrap">
