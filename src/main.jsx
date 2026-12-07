@@ -210,7 +210,7 @@ async function load(sym=symbol) {
   async function runBacktest() {
     const symbols = btSource === 'top20'
       ? [...new Set([...scanResults].sort((a,b)=>Number(b.score??-1)-Number(a.score??-1)).slice(0,20).map(item=>item.symbol))]
-      : [...new Set(btSymbols.split(/[,\\s]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
+      : [...new Set(btSymbols.split(/[,\s]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
     if (!symbols.length) {
       setBtError(btSource === 'top20' ? 'The Top 20 list is not ready yet. Wait for the stock scan to finish, then try again.' : 'Add at least one stock using the search box.');
       return;
