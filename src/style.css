@@ -472,3 +472,26 @@ main { width: 100%; }
 .top20-panel .top20-score.good { color: #55e4a5 !important; }
 .top20-panel .top20-score.mid { color: #ffd27d !important; }
 .top20-panel .top20-score small { color: #94a3b8 !important; }
+
+
+/* Top 20: compact three-column stock, score and action list */
+.top20-table{display:grid;gap:0;margin-top:12px;border:1px solid #293b50;border-radius:12px;overflow:hidden;background:#101a29}
+.top20-table-head,.top20-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(58px,.65fr) minmax(68px,.8fr);align-items:center;gap:8px}
+.top20-table-head{padding:10px 12px;background:#19283a;color:#91a1b5;font-size:9px;font-weight:800;letter-spacing:.08em}
+.top20-table-head span:nth-child(2),.top20-row>.top20-score{text-align:center}
+.top20-table-head span:last-child,.top20-row>.top20-action{text-align:right}
+.top20-row{width:100%;min-width:0;padding:11px 12px;border:0;border-top:1px solid #293b50;background:#101a29;color:#edf3fa;text-align:left;cursor:pointer}
+.top20-row:hover,.top20-row:focus-visible{background:#192b3e;outline:none}
+.top20-stock{display:flex;flex-direction:column;gap:3px;min-width:0}
+.top20-stock b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top20-stock small{font-size:9px;color:#91a1b5}
+.top20-row .top20-score{font:800 13px 'Manrope',sans-serif;white-space:nowrap}
+.top20-row .top20-score.good{color:#55e4a5}
+.top20-row .top20-score.mid{color:#ffd27d}
+.top20-row .top20-score small{font-size:9px;color:#91a1b5;font-weight:600}
+.top20-action{justify-self:end;min-width:56px;padding:6px 8px;border-radius:7px;font-size:9px;font-weight:800;letter-spacing:.03em}
+.top20-action.enter{background:#173b36;color:#70e6b2}
+.top20-action.wait{background:#3b3020;color:#ffd27d}
+.top20-action.avoid{background:#3b2429;color:#ff9a9a}
+.top20-action.radar{background:#263247;color:#b7c5d6}
+@media(max-width:380px){.top20-table-head,.top20-row{grid-template-columns:minmax(0,1.3fr) 58px 64px;gap:5px;padding-left:9px;padding-right:9px}.top20-stock b{font-size:11px}.top20-row .top20-score{font-size:12px}.top20-action{min-width:50px;padding:5px 6px;font-size:8px}}
