@@ -436,3 +436,39 @@ main { width: 100%; }
 .top20-score{margin-top:auto;font:800 15px 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
 .top20-score small{font:500 9px 'Inter',sans-serif;color:var(--muted);margin-left:2px}
 .top20-foot{font-size:9px!important;line-height:1.5;margin:13px 0 0!important}
+
+
+/* Critical contrast correction for Top 20 cards */
+.top20-panel,
+.panel.top20-panel {
+  background: #131e2f !important;
+  color: #f4f7fb !important;
+  border: 1px solid #26364b !important;
+}
+.top20-panel .top20-heading,
+.top20-panel .top20-heading * { color: #f4f7fb; }
+.top20-panel .top20-heading p,
+.top20-panel .top20-updated,
+.top20-panel .top20-foot { color: #94a3b8 !important; }
+.top20-panel .top20-refresh {
+  background: #172538 !important;
+  color: #55e4a5 !important;
+  border: 1px solid #34465c !important;
+}
+.top20-panel .top20-card {
+  background: #101a29 !important;
+  color: #edf3fa !important;
+  border: 1px solid #34465c !important;
+}
+.top20-panel .top20-card:hover,
+.top20-panel .top20-card:focus-visible {
+  background: #192b3e !important;
+  border-color: #55e4a5 !important;
+  outline: none;
+}
+.top20-panel .top20-rank { color: #94a3b8 !important; }
+.top20-panel .top20-symbol { color: #f4f7fb !important; }
+.top20-panel .top20-price { color: #b7c5d6 !important; }
+.top20-panel .top20-score.good { color: #55e4a5 !important; }
+.top20-panel .top20-score.mid { color: #ffd27d !important; }
+.top20-panel .top20-score small { color: #94a3b8 !important; }
