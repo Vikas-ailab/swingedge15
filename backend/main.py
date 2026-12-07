@@ -23,7 +23,7 @@ app.add_middleware(
 )
 
 UNIVERSE_URL = "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv"
-_universe_cache = {"at": None, "symbols": []}
+_universe_cache = {"at": None, "symbols": [], "stocks": []}
 _analysis_cache = {}       # symbol -> {"at": epoch, "data": analysis}
 _analysis_lock = Lock()
 _TOP5_CACHE_SECONDS = 15 * 60
@@ -81,20 +81,25 @@ def get_universe():
         if col is None:
             raise ValueError("Symbol column not found in Nifty 500 CSV.")
 
-        symbols = sorted(
-            set(
-                frame[col]
-                .dropna()
-                .astype(str)
-                .str.strip()
-                .str.upper()
-            )
+        stock_rows = []
+        name_col = next(
+            (c for c in frame.columns if c.strip().lower() in ("company name", "companyname", "name")),
+            None,
         )
+        for _, row in frame.dropna(subset=[col]).iterrows():
+            ticker = str(row[col]).strip().upper()
+            if not ticker or ticker == "NAN":
+                continue
+            company_name = str(row[name_col]).strip() if name_col and pd.notna(row.get(name_col)) else ticker
+            stock_rows.append({"symbol": ticker, "name": company_name})
 
+        by_symbol = {item["symbol"]: item for item in stock_rows}
+        stock_rows = sorted(by_symbol.values(), key=lambda item: item["symbol"])
+        symbols = [item["symbol"] for item in stock_rows]
         if not symbols:
             raise ValueError("Nifty 500 CSV returned no symbols.")
 
-        _universe_cache.update(at=now, symbols=symbols)
+        _universe_cache.update(at=now, symbols=symbols, stocks=stock_rows)
         return symbols
 
     except Exception as exc:
@@ -118,6 +123,27 @@ def universe(q: Optional[str] = None):
         "symbols": symbols[:500],
         "source": "Nifty Indices constituent CSV",
     }
+
+
+@app.get("/stocks/search")
+def search_stocks(q: str):
+    query = (q or "").strip().lower()
+    if len(query) < 3:
+        return {"results": []}
+    get_universe()
+    stocks = _universe_cache.get("stocks") or [
+        {"symbol": item, "name": item} for item in _universe_cache.get("symbols", [])
+    ]
+    matches = [
+        item for item in stocks
+        if query in item["name"].lower() or query in item["symbol"].lower()
+    ]
+    matches.sort(key=lambda item: (
+        not item["name"].lower().startswith(query),
+        not item["symbol"].lower().startswith(query),
+        item["name"].lower(),
+    ))
+    return {"results": matches[:10], "source": "Nifty 500 constituent list"}
 
 
 
