@@ -351,3 +351,50 @@ main { width: 100%; }
   box-sizing: border-box;
   align-self: center;
 }
+
+
+/* Journal: recommendation-led, compact trade tracking */
+.journal-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.journal-intro .section-title{margin:0 0 5px}
+.journal-intro .pill{flex-shrink:0}
+.journal-list-title{margin-top:24px}
+.journal-top5-list{display:grid;gap:11px;margin-top:12px}
+.journal-stock-card{padding:15px;border:1px solid #293b50;border-radius:15px;background:linear-gradient(145deg,#142337,#101a29)}
+.journal-stock-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.journal-stock-identity{display:flex;align-items:center;gap:11px;min-width:0}
+.journal-rank{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#20364a;color:#9bc8ba;font-size:11px;font-weight:800}
+.journal-stock-identity>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.journal-stock-identity b{font-size:14px;letter-spacing:-.02em}
+.journal-stock-identity small{font-size:10px;color:#91a1b5}
+.journal-signal{font-size:9px;color:#b9c7d7;background:#1b2b3e;padding:6px 8px;border-radius:8px;white-space:nowrap}
+.journal-question{margin-top:15px;padding-top:13px;border-top:1px solid #29394d}
+.journal-question>b{font-size:12px}
+.journal-question .journal-actions{margin-top:10px}
+.journal-question .primary-btn,.journal-question .secondary-btn{min-width:116px}
+.journal-state-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:12px;border-top:1px solid #29394d}
+.journal-not-bought{font-size:11px;color:#9aaabd;background:#202c3a;padding:6px 9px;border-radius:8px}
+.journal-step-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 5px;color:#9eafc2;font-size:9px;font-weight:800;letter-spacing:.08em}
+.journal-bought{color:#75dfb0;letter-spacing:0;font-weight:700}
+.journal-entry-form{margin-top:13px;padding-top:2px;border-top:1px solid #29394d}
+.journal-entry-form .journal-form-grid{margin:8px 0}
+.journal-entry-form .journal-form-grid label{font-size:10px}
+.journal-entry-form .journal-form-grid input{min-height:40px}
+.journal-date-field input{color-scheme:dark}
+.journal-exit-label{margin-top:18px}
+.journal-entry-form .primary-btn.full{margin-top:9px}
+.journal-live-pnl{display:flex;justify-content:space-between;gap:10px;margin-top:10px;color:#91a1b5;font-size:10px}
+.journal-live-pnl b{color:#e6edf5}
+.journal-result{margin-top:14px;padding-top:13px;border-top:1px solid #29394d}
+.journal-result-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.journal-result-main span{color:#91a1b5;font-size:10px}
+.journal-result-main b{font:800 23px Manrope,sans-serif;letter-spacing:-.04em}
+.journal-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.journal-result-grid>span{display:flex;flex-direction:column;gap:4px;padding:10px;background:#101a29;border:1px solid #26364b;border-radius:9px;color:#91a1b5;font-size:9px}
+.journal-result-grid>span b{color:#e6edf5;font-size:11px}
+.journal-footnote{line-height:1.5;margin-top:17px}
+@media(max-width:480px){
+ .journal-stock-card{padding:12px}
+ .journal-question .journal-actions{display:grid;grid-template-columns:1fr 1fr}
+ .journal-question .primary-btn,.journal-question .secondary-btn{min-width:0;padding:10px 8px}
+ .journal-result-grid{gap:7px}
+}
