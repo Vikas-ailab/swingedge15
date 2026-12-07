@@ -446,13 +446,13 @@ def _full_scan_worker(symbols):
         with _top5_lock:
             _top5_state.update(scanned_symbols=i, qualified_candidates=len(rows),
                                recommendations=sorted(rows, key=lambda x: (x.get("adjusted_score", x["score"]),
-                                                                           x.get("return_20d_pct") or -999), reverse=True)[:5],
+                                                                           x.get("return_20d_pct") or -999), reverse=True)[:50],
                                errors=errors[-100:],
                                message=f"Scanned {i} of {len(symbols)} symbols.")
     with _top5_lock:
         _top5_state.update(running=False, completed_at=utc_now(),
                            recommendations=sorted(rows, key=lambda x: (x.get("adjusted_score", x["score"]),
-                                                                       x.get("return_20d_pct") or -999), reverse=True)[:5],
+                                                                       x.get("return_20d_pct") or -999), reverse=True)[:50],
                            qualified_candidates=len(rows), errors=errors[-100:],
                            message=f"Scan complete: {len(rows)} candidates qualified from {len(symbols)} symbols.")
 
@@ -696,7 +696,7 @@ def top5(symbols: Optional[str] = None, limit: int = 50, refresh: bool = False):
             Thread(target=_full_scan_worker, args=(candidates,), daemon=True).start()
         state = dict(_top5_state)
     return {
-        "recommendations": state["recommendations"],
+        "recommendations": state["recommendations"][:limit],
         "scanned_symbols": state["scanned_symbols"],
         "total_symbols": state["total_symbols"],
         "qualified_candidates": state["qualified_candidates"],
