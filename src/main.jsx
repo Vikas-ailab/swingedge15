@@ -32,7 +32,8 @@ function App() {
   const [top5Busy, setTop5Busy] = useState(false)
   const [top5Meta, setTop5Meta] = useState('')
   const top5PollRef = useRef(0)
-  const [btSymbols, setBtSymbols] = useState('RELIANCE,HDFCBANK,ICICIBANK,INFY,TCS,SBIN,LT,BEL')
+  const [btSource, setBtSource] = useState('top20')
+  const [btSymbols, setBtSymbols] = useState('')
   const [btBusy, setBtBusy] = useState(false)
   const [btResult, setBtResult] = useState(null)
   const [btError, setBtError] = useState('')
@@ -189,12 +190,12 @@ async function load(sym=symbol) {
     if (!symbols.length) return;
     setBtBusy(true); setBtError(''); setBtResult(null);
     try {
-      const res = await fetch(`${API}/backtest`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols,period:'5y',target_pct:10,horizon_sessions:15,min_score:68,round_trip_cost_bps:30})});
+      const res = await fetch(`${API}/backtest`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols,period:'5y',target_pct:10,horizon_sessions:15,min_score:80,round_trip_cost_bps:30})});
       const body = await res.json(); if (!res.ok) throw new Error(body.detail || 'Backtest failed'); setBtResult(body);
     } catch(e) { setBtError(e.message); } finally { setBtBusy(false); }
   }
   useEffect(() => {
-    if (tab === 'top5' || tab === 'journal' || tab === 'scan') {
+    if (tab === 'top5' || tab === 'journal' || tab === 'scan' || tab === 'backtest') {
       if (!top5.length) loadTop5();
     } else top5PollRef.current += 1;
     return () => { top5PollRef.current += 1; };
@@ -302,9 +303,17 @@ async function load(sym=symbol) {
       </section>}
       {tab==='backtest' && <section className="panel">
         <div className="section-title">Strategy backtest <span className="pill">5 years · 15 sessions</span></div>
-        <p className="muted tiny">5-year simulation · 10% target · 2× ATR stop · costs included · up to 30 symbols.</p>
-        <label className="field-label">NSE symbols (comma-separated)</label><textarea value={btSymbols} onChange={e=>setBtSymbols(e.target.value)} rows="3" placeholder="RELIANCE, INFY, BEL…"/>
-        <button className="primary-btn full" onClick={runBacktest} disabled={btBusy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
+        <p className="muted tiny">Uses the same six entry filters and 80/90 score threshold as Analyze. Signals are tested on historical daily data, with entry at the next session open.</p>
+        <label className="field-label">Stocks to test</label>
+        <select className="field-select" value={btSource} onChange={e=>{setBtSource(e.target.value);setBtResult(null);setBtError('')}}>
+          <option value="top20">Latest Top 20 · Recommended</option>
+          <option value="top5">Latest Top 5</option>
+          <option value="saved">My Saved stocks</option>
+          <option value="custom">Enter symbols manually</option>
+        </select>
+        {btSource==='custom' ? <textarea value={btSymbols} onChange={e=>setBtSymbols(e.target.value)} rows="2" placeholder="RELIANCE, INFY, BEL…"/> : <p className="muted tiny">Selected: {btSource==='top20' ? [...scanResults].sort((a,b)=>Number(b.score??-1)-Number(a.score??-1)).slice(0,20).map(x=>x.symbol).join(', ') || 'Waiting for Top 20 scan' : btSource==='top5' ? top5.slice(0,5).map(x=>x.symbol).join(', ') || 'Waiting for Top 5 scan' : watchlist.join(', ') || 'No saved stocks yet'}</p>}
+        <p className="muted tiny">Up to 30 stocks · 5 years · 10% target · 2× ATR stop · 15-session holding window · estimated costs included.</p>
+        <button className="primary-btn full" onClick={runBacktest} disabled={btBusy || top5Busy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
         {btError && <p className="error-inline">{btError}</p>}
         {btResult && <><div className="section-title">Out-of-sample pooled summary</div><div className="metrics-grid">{[['Trades',btResult.portfolio_summary?.trades],['Target hit rate',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':`${btResult.portfolio_summary.target_hit_rate_pct}%`],['95% hit-rate interval',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>`${x}%`).join('–')||'—'],['Avg net return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':`${btResult.portfolio_summary.avg_net_return_pct}%`],['Profit factor',btResult.portfolio_summary?.profit_factor??'—']].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v??'—'}</b></div>)}</div>
           <div className="section-title">Per-symbol results</div>{btResult.results.map(r=><div className="watch-row" key={r.symbol}><div><b>{r.symbol}</b><small>OOS: {r.out_of_sample?.trades||0} trades · hit rate {r.out_of_sample?.target_hit_rate_pct==null?'—':`${r.out_of_sample.target_hit_rate_pct}%`} · avg net {r.out_of_sample?.avg_net_return_pct==null?'—':`${r.out_of_sample.avg_net_return_pct}%`}</small></div></div>)}{btResult.errors.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}<p className="muted tiny">{btResult.validation}</p></>}
