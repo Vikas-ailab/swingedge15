@@ -495,3 +495,46 @@ main { width: 100%; }
 .top20-action.avoid{background:#3b2429;color:#ff9a9a}
 .top20-action.radar{background:#263247;color:#b7c5d6}
 @media(max-width:380px){.top20-table-head,.top20-row{grid-template-columns:minmax(0,1.3fr) 58px 64px;gap:5px;padding-left:9px;padding-right:9px}.top20-stock b{font-size:11px}.top20-row .top20-score{font-size:12px}.top20-action{min-width:50px;padding:5px 6px;font-size:8px}}
+
+
+/* Enforce SwingEdge dark theme across the complete app (including device/browser light mode). */
+:root {
+  color-scheme: dark !important;
+  color: #f4f7fb !important;
+  background: #0b1220 !important;
+  --panel: #131e2f;
+  --line: #253349;
+  --muted: #94a3b8;
+  --green: #55e4a5;
+}
+html, body, #root, .app-shell {
+  background-color: #0b1220 !important;
+  color: #f4f7fb !important;
+}
+body {
+  background: radial-gradient(ellipse at 50% -15%, #1b3445 0%, #0b1220 47%) !important;
+}
+.topbar, .tabs {
+  background-color: #111d2d !important;
+  color: #f4f7fb !important;
+}
+.panel, .stock-card, .top20-panel {
+  background-color: #131e2f !important;
+  color: #f4f7fb !important;
+  border-color: #26364b !important;
+}
+.panel *, .stock-card *, .top20-panel * {
+  color-scheme: dark;
+}
+.search-box, .metric, .target-grid > div, .score-history-row,
+.score-change-notes, .journal-manual-add, .top20-table {
+  background-color: #101a29 !important;
+  color: #edf3fa !important;
+}
+input, textarea, select {
+  background-color: #101a29 !important;
+  color: #f4f7fb !important;
+  border-color: #34465c !important;
+}
+.tabs button { color: #b7c5d6 !important; }
+.tabs button.active { background: #25384a !important; color: #ffffff !important; }
