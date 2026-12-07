@@ -141,3 +141,94 @@ body, button, input, select, textarea {
 .decision-checklist > b { font-size: 13px; }
 .decision-check-row { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; align-items: start; gap: 8px; font-size: 12px; line-height: 1.45; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(128,128,128,.18)); }
 .decision-check-row small { color: var(--muted, #8b929d); white-space: nowrap; }
+
+
+/* Layout repair: keep score history and checklist readable at every width. */
+.score-history-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.score-history-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 1fr) 68px minmax(0, 1.5fr);
+  align-items: center;
+  gap: 7px 10px;
+  padding: 11px 12px;
+  border: 1px solid #26364b;
+  border-radius: 11px;
+  background: #101a29;
+  min-width: 0;
+}
+.score-history-row > span,
+.score-history-row > b {
+  min-width: 0;
+  font-size: 11px;
+}
+.score-history-row > b {
+  text-align: center;
+  color: #e7edf5;
+  white-space: nowrap;
+}
+.score-history-row > span:nth-of-type(2) {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.score-history-row > small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.score-change-notes {
+  display: grid;
+  gap: 6px;
+  margin: 13px 0;
+  padding: 12px;
+  border: 1px solid #26364b;
+  border-radius: 11px;
+  background: #101a29;
+}
+.score-change-notes b { font-size: 11px; }
+.score-change-notes small { color: var(--muted); font-size: 10px; line-height: 1.45; }
+.score-breakdown-panel .metrics-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.score-breakdown-panel .metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 88px;
+  padding: 13px;
+}
+.score-breakdown-panel .metric span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-size: 11px;
+}
+.score-breakdown-panel .metric b {
+  text-align: left;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.score-breakdown-panel .metric small {
+  color: var(--muted);
+  font-size: 10px;
+}
+@media (max-width: 480px) {
+  .score-history-row {
+    grid-template-columns: minmax(78px, .9fr) 62px minmax(0, 1.3fr);
+    gap: 6px;
+    padding: 10px;
+  }
+  .score-history-row > span,
+  .score-history-row > b { font-size: 10px; }
+  .score-breakdown-panel .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+  .score-breakdown-panel .metric { min-height: 0; }
+}
