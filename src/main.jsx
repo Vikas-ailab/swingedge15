@@ -34,6 +34,9 @@ function App() {
   const top5PollRef = useRef(0)
   const [btSource, setBtSource] = useState('top20')
   const [btSymbols, setBtSymbols] = useState('')
+  const [btSearchQuery, setBtSearchQuery] = useState('')
+  const [btSearchSuggestions, setBtSearchSuggestions] = useState([])
+  const [btShowSuggestions, setBtShowSuggestions] = useState(false)
   const [btBusy, setBtBusy] = useState(false)
   const [btResult, setBtResult] = useState(null)
   const [btError, setBtError] = useState('')
@@ -119,6 +122,24 @@ async function load(sym=symbol) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, showSuggestions, tab]);
   useEffect(() => {
+    const term = btSearchQuery.trim();
+    if (tab !== 'backtest' || btSource !== 'manual' || !btShowSuggestions || term.length < 3) {
+      setBtSearchSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(API + '/stocks/search?q=' + encodeURIComponent(term), {signal: controller.signal});
+        const body = await response.json();
+        if (response.ok) setBtSearchSuggestions(body.results || []);
+      } catch (err) {
+        if (err.name !== 'AbortError') setBtSearchSuggestions([]);
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [btSearchQuery, btShowSuggestions, btSource, tab]);
+  useEffect(() => {
     const term = journalSearch.trim();
     if (tab !== 'journal' || term.length < 3) { setJournalSuggestions([]); return; }
     const controller = new AbortController();
@@ -186,8 +207,13 @@ async function load(sym=symbol) {
     }
   }
   async function runBacktest() {
-    const symbols = [...new Set(btSymbols.split(/[ ,\n]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
-    if (!symbols.length) return;
+    const symbols = btSource === 'top20'
+      ? [...new Set([...scanResults].sort((a,b)=>Number(b.score??-1)-Number(a.score??-1)).slice(0,20).map(item=>item.symbol))]
+      : [...new Set(btSymbols.split(/[ ,\\n]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
+    if (!symbols.length) {
+      setBtError(btSource === 'top20' ? 'The Top 20 list is not ready yet. Wait for the stock scan to finish, then try again.' : 'Add at least one stock using the search box.');
+      return;
+    }
     setBtBusy(true); setBtError(''); setBtResult(null);
     try {
       const res = await fetch(`${API}/backtest`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols,period:'5y',target_pct:10,horizon_sessions:15,min_score:80,round_trip_cost_bps:30})});
@@ -305,13 +331,19 @@ async function load(sym=symbol) {
         <div className="section-title">Strategy backtest <span className="pill">5 years · 15 sessions</span></div>
         <p className="muted tiny">Uses the same six entry filters and 80/90 score threshold as Analyze. Signals are tested on historical daily data, with entry at the next session open.</p>
         <label className="field-label">Stocks to test</label>
-        <select className="field-select" value={btSource} onChange={e=>{setBtSource(e.target.value);setBtResult(null);setBtError('')}}>
-          <option value="top20">Latest Top 20 · Recommended</option>
-          <option value="top5">Latest Top 5</option>
-          <option value="saved">My Saved stocks</option>
-          <option value="custom">Enter symbols manually</option>
+        <select className="field-select" value={btSource} onChange={e=>{setBtSource(e.target.value);setBtResult(null);setBtError('');setBtShowSuggestions(false);setBtSearchSuggestions([])}}>
+          <option value="top20">Inbuilt Top 20 · Recommended</option>
+          <option value="manual">Manually select stocks</option>
         </select>
-        {btSource==='custom' ? <textarea value={btSymbols} onChange={e=>setBtSymbols(e.target.value)} rows="2" placeholder="RELIANCE, INFY, BEL…"/> : <p className="muted tiny">Selected: {btSource==='top20' ? [...scanResults].sort((a,b)=>Number(b.score??-1)-Number(a.score??-1)).slice(0,20).map(x=>x.symbol).join(', ') || 'Waiting for Top 20 scan' : btSource==='top5' ? top5.slice(0,5).map(x=>x.symbol).join(', ') || 'Waiting for Top 5 scan' : watchlist.join(', ') || 'No saved stocks yet'}</p>}
+        {btSource==='top20'
+          ? <p className="muted tiny">Automatically tests the 20 highest-scoring stocks from the latest completed Top 20 scan. {scanResults.length ? 'Top 20 list is ready.' : 'Waiting for the Top 20 scan to load.'}</p>
+          : <><div className="search-wrap">
+              <div className="search-box"><Search size={18}/><input value={btSearchQuery} onChange={e=>{setBtSearchQuery(e.target.value);setBtShowSuggestions(true)}} placeholder="Company name or ticker (type 3 letters)"/></div>
+              {btShowSuggestions && btSearchSuggestions.length>0 && <div className="suggestions">{btSearchSuggestions.map(item=><button key={item.symbol} onClick={()=>{setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),item.symbol])].join(','));setBtSearchQuery('');setBtShowSuggestions(false);setBtSearchSuggestions([]);setBtResult(null);setBtError('')}}><span className="suggestion-name">{item.name}</span><span className="suggestion-ticker">{item.symbol} · NSE</span></button>)}</div>}
+            </div>
+            <div className="bt-selected-list">{btSymbols.split(',').map(x=>x.trim()).filter(Boolean).map(sym=><button type="button" className="pill" key={sym} onClick={()=>{setBtSymbols(old=>old.split(',').map(x=>x.trim()).filter(x=>x && x!==sym).join(','));setBtResult(null)}}>{sym} ×</button>)}</div>
+            <p className="muted tiny">Search and select one or more NSE stocks. Up to 30 stocks can be tested.</p>
+          </>}
         <p className="muted tiny">Up to 30 stocks · 5 years · 10% target · 2× ATR stop · 15-session holding window · estimated costs included.</p>
         <button className="primary-btn full" onClick={runBacktest} disabled={btBusy || top5Busy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
         {btError && <p className="error-inline">{btError}</p>}
