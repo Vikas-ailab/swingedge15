@@ -128,7 +128,7 @@ def run_symbol_backtest(symbol, period='5y', target_pct=10.0, horizon=15, min_sc
 
     def metrics(rows):
         if not rows:
-            return {'trades': 0, 'target_hit_rate_pct': None, 'avg_net_return_pct': None,
+            return {'trades': 0, 'target_hit_rate_pct': None, 'win_rate_pct': None, 'avg_net_return_pct': None,
                     'median_net_return_pct': None, 'profit_factor': None,
                     'max_drawdown_pct': None, 'avg_holding_sessions': None}
         returns = np.array([x['net_return_pct'] for x in rows], dtype=float)
@@ -138,6 +138,7 @@ def run_symbol_backtest(symbol, period='5y', target_pct=10.0, horizon=15, min_sc
         return {
             'trades': len(rows),
             'target_hit_rate_pct': round(100 * sum(x['outcome'] == 'target' for x in rows) / len(rows), 2),
+            'win_rate_pct': round(100 * len(wins) / len(rows), 2),
             'avg_net_return_pct': round(float(np.mean(returns)), 3),
             'median_net_return_pct': round(float(np.median(returns)), 3),
             'profit_factor': round(float(wins.sum() / abs(losses.sum())), 3) if len(losses) and len(wins) else (None if not len(wins) else 'infinite_no_losses'),
@@ -173,6 +174,7 @@ def summarize_portfolio(results):
     margin = 1.96 * np.sqrt(hit_rate * (1 - hit_rate) / len(trades))
     return {
         'trades': len(trades), 'target_hit_rate_pct': round(hit_rate * 100, 2),
+        'win_rate_pct': round(100 * len(wins) / len(trades), 2),
         'target_hit_rate_95ci_pct': [round(max(0, hit_rate - margin) * 100, 2), round(min(1, hit_rate + margin) * 100, 2)],
         'avg_net_return_pct': round(float(returns.mean()), 3),
         'profit_factor': round(float(wins.sum() / abs(losses.sum())), 3) if len(losses) and len(wins) else None,
