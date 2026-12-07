@@ -147,12 +147,14 @@ def run_symbol_backtest(symbol, period='5y', target_pct=10.0, horizon=15, min_sc
 
     development = [t for t in trades if t['sample'] == 'development']
     out_of_sample = [t for t in trades if t['sample'] == 'out_of_sample']
+    full_period = trades
     return {
         'symbol': symbol, 'data_start': str(hist.index[0].date()), 'data_end': str(hist.index[-1].date()),
         'target_pct': target_pct, 'horizon_sessions': horizon, 'minimum_score': max(80, int(min_score)),
         'entry_rule': 'Exact Analyze entry checklist; score >=80/90; next-session open execution',
-        'round_trip_cost_bps': cost_bps, 'development': metrics(development),
-        'out_of_sample': metrics(out_of_sample), 'out_of_sample_trades': out_of_sample,
+        'round_trip_cost_bps': cost_bps, 'full_period': metrics(full_period),
+        'development': metrics(development), 'out_of_sample': metrics(out_of_sample),
+        'out_of_sample_trades': out_of_sample,
         'disclaimer': 'Historical results are not predictive guarantees. Daily bars cannot reveal intraday target/stop order; ambiguous bars are counted as stop-first.'
     }
 
