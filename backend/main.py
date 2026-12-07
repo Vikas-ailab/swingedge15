@@ -253,8 +253,32 @@ def analyze_symbol(symbol: str, include_fundamentals: bool = False, use_cache: b
 
     stop = round(max(latest - 2 * atr_v, .01), 2) if atr_v else round(latest * .95, 2)
     target_sets = _target_sets(latest, stop)
-    label = "WATCH FOR ENTRY" if score >= 68 and rsi_v is not None and rsi_v < 75 else (
-        "ENTER" if score > 80 else "KEEP ON RADAR" if score >= 50 else "NO TRADE")
+    reward_risk = round((latest * 1.10 - latest) / (latest - stop), 2) if latest > stop else None
+
+    # A high setup score is not an entry instruction. Require separate confirmation
+    # and avoid chasing a price that is already extended above its 20-day average.
+    entry_conditions = [
+        (latest > sma20.iloc[-1] and sma20.iloc[-1] > sma50.iloc[-1],
+         "Trend alignment: price above SMA20 and SMA20 above SMA50"),
+        (macd.iloc[-1] > macd_signal.iloc[-1] and rsi_v is not None and 50 <= rsi_v <= 68,
+         "Momentum confirmation: bullish MACD and RSI between 50 and 68"),
+        (val(adx) is not None and val(adx) >= 20,
+         "Trend strength: ADX at least 20"),
+        (relvol is not None and relvol >= 1.2,
+         "Volume confirmation: relative volume at least 1.2x"),
+        (reward_risk is not None and reward_risk >= 2,
+         "Risk/reward: at least 2:1 to the 10% reference target"),
+        (atr_v is not None and latest <= float(sma20.iloc[-1]) + 1.5 * atr_v,
+         "Entry price: not more than 1.5 ATR above SMA20"),
+    ]
+    entry_reasons = [description for passed, description in entry_conditions if passed]
+    entry_warnings = [description for passed, description in entry_conditions if not passed]
+    if score < 80:
+        entry_warnings.insert(0, "Setup score is below the 80-point entry threshold")
+    entry_ready = score >= 80 and all(passed for passed, _ in entry_conditions)
+    label = "ENTRY CONDITIONS MET" if entry_ready else (
+        "WAIT — CONFIRMATION NEEDED" if score >= 68 else
+        "KEEP ON RADAR" if score >= 50 else "NO TRADE")
     sentiment = market_sentiment()
     # Sentiment is a modest overlay, never represented as news analysis.
     sentiment_adjustment = 5 if sentiment["label"] == "Positive" else -5 if sentiment["label"] == "Cautious" else 0
@@ -265,9 +289,11 @@ def analyze_symbol(symbol: str, include_fundamentals: bool = False, use_cache: b
         "as_of": hist.index[-1].strftime("%Y-%m-%d"),
         "data_interval": "daily candles", "data_source": "Yahoo Finance via yfinance",
         "score": score, "adjusted_score": adjusted_score, "sentiment_adjustment": sentiment_adjustment,
-        "signal": label, "target_10pct": round(latest*1.10, 2),
+        "signal": label, "entry_ready": entry_ready, "entry_status": label,
+        "entry_reasons": entry_reasons, "entry_warnings": entry_warnings,
+        "target_10pct": round(latest*1.10, 2),
         "target_5pct": round(latest*1.05, 2), "indicative_stop": stop,
-        "reward_risk": round((latest*1.10-latest)/(latest-stop), 2) if latest > stop else None,
+        "reward_risk": reward_risk,
         "targets_by_horizon": target_sets,
         "rsi14": rsi_v, "macd": macd_v, "macd_signal": macd_sig_v,
         "sma20": val(sma20), "sma50": val(sma50), "sma200": val(sma200),
