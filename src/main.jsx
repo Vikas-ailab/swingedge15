@@ -373,6 +373,15 @@ function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpda
         <div className="metric"><span>Previous score</span><b>{history[history.length-2].score}/{history[history.length-2].scoreMax}</b></div>
         <div className="metric"><span>Score movement</span><b className={d.score >= history[history.length-2].score ? 'positive' : 'negative'}>{d.score-history[history.length-2].score > 0 ? '+' : ''}{d.score-history[history.length-2].score} pts</b></div>
       </div>}
+      {history.length > 1 && (() => {
+        const previous = history[history.length-2];
+        const before = new Map((previous.breakdown || []).map(item => [item.name, item.passed]));
+        const changed = (d.score_breakdown || []).filter(item => before.has(item.name) && before.get(item.name) !== item.passed);
+        return <div className="score-change-notes">
+          <b>What changed since {previous.asOf || 'the previous snapshot'}</b>
+          {changed.length ? changed.map(item=><small key={item.name}>{item.passed ? 'Improved: ' : 'Weakened: '}{item.name}</small>) : <small>No technical checklist changes versus the previous recorded day.</small>}
+        </div>;
+      })()}
       <div className="score-history-list">{history.slice(-10).reverse().map((item,index)=><div className="score-history-row" key={item.asOf || item.capturedAt}>
         <span>{item.asOf || new Date(item.capturedAt).toLocaleDateString('en-IN')}</span>
         <b>{item.score}/{item.scoreMax}</b>
