@@ -308,6 +308,13 @@ def analyze_symbol(symbol: str, include_fundamentals: bool = False, use_cache: b
     ]
     entry_reasons = [description for passed, description in entry_conditions if passed]
     entry_warnings = [description for passed, description in entry_conditions if not passed]
+    entry_checklist = [{"condition": description, "passed": bool(passed)} for passed, description in entry_conditions]
+    risk_per_share = round(latest - stop, 2) if latest > stop else None
+    potential_reward_per_share = round(latest * 1.10 - latest, 2)
+    reward_risk_details = {"reference_entry": round(latest, 2), "stop_loss": stop,
+        "target_price": round(latest * 1.10, 2), "risk_per_share": risk_per_share,
+        "potential_reward_per_share": potential_reward_per_share, "ratio": reward_risk,
+        "target_basis": "10% reference target; not a forecast"}
     if score < 80:
         entry_warnings.insert(0, "Setup score is below the 80-point entry threshold")
     entry_ready = score >= 80 and all(passed for passed, _ in entry_conditions)
@@ -327,6 +334,7 @@ def analyze_symbol(symbol: str, include_fundamentals: bool = False, use_cache: b
         "adjusted_score": adjusted_score, "sentiment_adjustment": sentiment_adjustment,
         "signal": label, "entry_ready": entry_ready, "entry_status": label,
         "entry_reasons": entry_reasons, "entry_warnings": entry_warnings,
+        "entry_checklist": entry_checklist, "reward_risk_details": reward_risk_details,
         "target_10pct": round(latest*1.10, 2),
         "target_5pct": round(latest*1.05, 2), "indicative_stop": stop,
         "reward_risk": reward_risk,
