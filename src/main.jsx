@@ -8,6 +8,7 @@ const fmt = n => n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLoca
 const pct = n => n == null ? '—' : `${Number(n)>0?'+':''}${fmt(n)}%`
 function App() {
   const [query, setQuery] = useState('')
+  const [showSuggestions, setShowSuggestions] = useState(false)
   const [symbol, setSymbol] = useState('RELIANCE')
   const [data, setData] = useState(null)
   const [hourlyData, setHourlyData] = useState(null)
@@ -103,7 +104,7 @@ async function load(sym=symbol) {
   const resolvedCalls = journal.filter(t => t.callOutcome && t.callOutcome !== 'Active')
   const successfulCalls = resolvedCalls.filter(t => t.callOutcome === 'Target hit')
   const callSuccessRate = resolvedCalls.length ? Math.round(successfulCalls.length / resolvedCalls.length * 100) : 0
-  const suggestions = useMemo(() => query ? universe.filter(s=>s.includes(query.toUpperCase())).slice(0,8) : [], [query, universe])
+  const suggestions = useMemo(() => query.trim().length >= 3 ? universe.filter(s=>s.includes(query.trim().toUpperCase())).slice(0,8) : [], [query, universe])
   const saved = watchlist.includes(symbol)
   function toggleWatch(s=symbol) { setWatchlist(old => old.includes(s) ? old.filter(x=>x!==s) : [...old,s]) }
   async function scan() {
@@ -290,8 +291,8 @@ async function load(sym=symbol) {
       </section>}
       {tab==='analyze' && <>
         <section className="search-wrap">
-          <div className="search-box"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&load(query||symbol)} placeholder="Search NSE symbol (e.g. BEL, TCS)"/><button onClick={()=>load(query||symbol)} disabled={loading}>{loading?'…':'Go'}</button></div>
-          {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setQuery(s);load(s)}}>{s}<span>NSE</span></button>)}</div>}
+          <div className="search-box"><Search size={19}/><input value={query} onChange={e=>{setQuery(e.target.value);setShowSuggestions(true)}} onKeyDown={e=>{if(e.key==='Enter'){setShowSuggestions(false);load(query||symbol)}}} placeholder="Type at least 3 letters (e.g. REL, TCS)"/><button onClick={()=>{setShowSuggestions(false);load(query||symbol)}} disabled={loading}>{loading?'…':'Go'}</button></div>
+          {showSuggestions && suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setQuery(s);setShowSuggestions(false);load(s)}}>{s}<span>NSE</span></button>)}</div>}
         </section>
         {error && <div className="error-box">{error}</div>}
         {data && <StockCard data={data} history={scoreHistory[data.symbol] || []} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated} logOpportunity={logOpportunity}/>}
