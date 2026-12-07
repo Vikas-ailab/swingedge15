@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Search, RefreshCw, Star, StarOff, TrendingUp, ShieldAlert, Clock3, Download, Settings2, Activity, Wifi } from 'lucide-react'
 import './style.css'
@@ -9,6 +9,7 @@ const pct = n => n == null ? '—' : `${Number(n)>0?'+':''}${fmt(n)}%`
 function App() {
   const [query, setQuery] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [suggestions, setSuggestions] = useState([])
   const [symbol, setSymbol] = useState('RELIANCE')
   const [data, setData] = useState(null)
   const [hourlyData, setHourlyData] = useState(null)
@@ -94,6 +95,24 @@ async function load(sym=symbol) {
     const id = setInterval(() => { if (!loading) load(symbol) }, Math.max(30, intervalSec) * 1000)
     return () => clearInterval(id)
   }, [auto, intervalSec, symbol, fundamentals, tab])
+  useEffect(() => {
+    const term = query.trim();
+    if (tab !== 'analyze' || !showSuggestions || term.length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(API + '/stocks/search?q=' + encodeURIComponent(term), {signal: controller.signal});
+        const body = await response.json();
+        if (response.ok) setSuggestions(body.results || []);
+      } catch (err) {
+        if (err.name !== 'AbortError') setSuggestions([]);
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, showSuggestions, tab]);
   useEffect(() => { localStorage.setItem('se15-watchlist', JSON.stringify(watchlist)) }, [watchlist])
   useEffect(() => { localStorage.setItem('swingedge-journal-v1', JSON.stringify(journal)) }, [journal])
   useEffect(() => { localStorage.setItem('swingedge-score-history-v1', JSON.stringify(scoreHistory)) }, [scoreHistory])
@@ -104,7 +123,6 @@ async function load(sym=symbol) {
   const resolvedCalls = journal.filter(t => t.callOutcome && t.callOutcome !== 'Active')
   const successfulCalls = resolvedCalls.filter(t => t.callOutcome === 'Target hit')
   const callSuccessRate = resolvedCalls.length ? Math.round(successfulCalls.length / resolvedCalls.length * 100) : 0
-  const suggestions = useMemo(() => query.trim().length >= 3 ? universe.filter(s=>s.includes(query.trim().toUpperCase())).slice(0,8) : [], [query, universe])
   const saved = watchlist.includes(symbol)
   function toggleWatch(s=symbol) { setWatchlist(old => old.includes(s) ? old.filter(x=>x!==s) : [...old,s]) }
   async function scan() {
@@ -291,8 +309,8 @@ async function load(sym=symbol) {
       </section>}
       {tab==='analyze' && <>
         <section className="search-wrap">
-          <div className="search-box"><Search size={19}/><input value={query} onChange={e=>{setQuery(e.target.value);setShowSuggestions(true)}} onKeyDown={e=>{if(e.key==='Enter'){setShowSuggestions(false);load(query||symbol)}}} placeholder="Type at least 3 letters (e.g. REL, TCS)"/><button onClick={()=>{setShowSuggestions(false);load(query||symbol)}} disabled={loading}>{loading?'…':'Go'}</button></div>
-          {showSuggestions && suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setQuery(s);setShowSuggestions(false);load(s)}}>{s}<span>NSE</span></button>)}</div>}
+          <div className="search-box"><Search size={19}/><input value={query} onChange={e=>{setQuery(e.target.value);setShowSuggestions(true)}} onKeyDown={e=>{if(e.key==='Enter'){setShowSuggestions(false);load(query||symbol)}}} placeholder="Company name or ticker (type 3 letters)"/><button onClick={()=>{setShowSuggestions(false);load(query||symbol)}} disabled={loading}>{loading?'…':'Go'}</button></div>
+          {showSuggestions && suggestions.length>0 && <div className="suggestions">{suggestions.map(item=><button key={item.symbol} onClick={()=>{setQuery(item.symbol);setShowSuggestions(false);setSuggestions([]);load(item.symbol)}}><span className="suggestion-name">{item.name}</span><span className="suggestion-ticker">{item.symbol} · NSE</span></button>)}</div>}
         </section>
         {error && <div className="error-box">{error}</div>}
         {data && <StockCard data={data} history={scoreHistory[data.symbol] || []} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated} logOpportunity={logOpportunity}/>}
