@@ -427,24 +427,24 @@ async function load(sym=symbol) {
 
 
       </>}
-      {tab==='scan' && <section className="panel scan-panel">
-        <div className="section-title">Top 20 by technical score <span className="pill">Nifty 500</span></div>
-        <p className="muted tiny">The highest-scoring stocks from the latest completed Nifty 500 scan, ranked using SwingEdge's existing technical score. No manual ticker entry.</p>
-        <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating Top 20…</>:<><Activity size={16}/> Refresh Top 20</>}</button>
-        {top5Meta && <p className="muted tiny">{top5Meta}</p>}
+      {tab==='scan' && <section className="panel top20-panel">
+        <div className="top20-heading">
+          <div><div className="section-title">Top 20 stocks</div><p className="muted tiny">Nifty 500 · Ranked by existing technical score</p></div>
+          <button className="top20-refresh" onClick={()=>loadTop5(true)} disabled={top5Busy} aria-label="Refresh Top 20"><RefreshCw size={16} className={top5Busy?'spin':''}/></button>
+        </div>
+        {top5Meta && <p className="top20-updated muted">{top5Meta}</p>}
         {(() => {
           const ranked = [...scanResults].sort((a,b) => Number(b.score ?? -1) - Number(a.score ?? -1)).slice(0,20);
-          return <>
-            <div className="scan-head"><b>{ranked.length} highest-scoring stocks</b></div>
-            {ranked.length===0 ? <p className="muted">{top5Busy?'Stocks will appear as scan results become available.':'No scan results are available yet. Refresh Top 20 to start updating the market list.'}</p> :
-              <div className="result-list">{ranked.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}>
-                <span className="result-symbol">{String(i+1).padStart(2,'0')}. {r.symbol}<small>{r.entry_ready?'ENTRY READY':r.signal || 'WAIT'} · {r.as_of || 'Latest available session'}</small></span>
-                <span className="result-metrics"><b>₹{fmt(r.price)}</b><small>{r.entry_ready?'Entry filters met':'Confirmation pending'}</small></span>
-                <span className={`score ${r.score>=80?'good':'mid'}`}>{r.score}/90</span>
-              </button>)}</div>}
-          </>;
+          return ranked.length===0
+            ? <p className="muted tiny">{top5Busy?'Loading ranked stocks…':'No ranked stocks available yet. Refresh to update.'}</p>
+            : <div className="top20-grid">{ranked.map((r,i)=><button className="top20-card" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}>
+                <span className="top20-rank">#{i+1}</span>
+                <b className="top20-symbol">{r.symbol}</b>
+                <span className="top20-price">₹{fmt(r.price)}</span>
+                <span className={`top20-score ${Number(r.score)>=80?'good':'mid'}`}>{fmt(r.score)}<small>/90</small></span>
+              </button>)}</div>;
         })()}
-        <p className="muted tiny">Rank is based on the existing technical score out of 90. A high score alone is not an entry signal; existing entry filters remain decisive. Data may be delayed and the timestamp above indicates scan freshness.</p>
+        <p className="top20-foot muted">Score is out of 90. Select any stock to view its detailed analysis. A high score does not by itself confirm an entry.</p>
       </section>}
       
       {tab==='watchlist' && <section className="panel"><div className="section-title">Your watchlist</div><p className="muted">Saved on this device.</p>{watchlist.length===0?<p className="muted">No saved stocks yet. Add one from Analyze.</p>:watchlist.map(s=><div className="watch-row" key={s}><button onClick={()=>{setTab('analyze');setQuery(s);load(s)}}><b>{s}</b><small>Open analysis</small></button><button className="icon-btn" onClick={()=>toggleWatch(s)} aria-label={`Remove ${s}`}><StarOff size={17}/></button></div>)}</section>}
