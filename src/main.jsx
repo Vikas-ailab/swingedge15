@@ -338,7 +338,7 @@ async function load(sym=symbol) {
           {showSuggestions && suggestions.length>0 && <div className="suggestions">{suggestions.map(item=><button key={item.symbol} onClick={()=>{setQuery(item.symbol);setShowSuggestions(false);setSuggestions([]);load(item.symbol)}}><span className="suggestion-name">{item.name}</span><span className="suggestion-ticker">{item.symbol} · NSE</span></button>)}</div>}
         </section>
         {error && <div className="error-box">{error}</div>}
-        {data && <StockCard data={data} history={scoreHistory[data.symbol] || []} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated} logOpportunity={logOpportunity}/>}
+        {data && <StockCard data={data} history={scoreHistory[data.symbol] || []} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated}/>}
 
 {hourlyData && <section className="panel">
   <h3>Hourly Trend · {hourlyData.symbol}</h3>
@@ -391,7 +391,7 @@ async function load(sym=symbol) {
     <footer><span><Wifi size={13}/> Daily data · May be delayed</span><span>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : 'Awaiting data'}</span></footer>
   </div>
 }
-function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpdated,logOpportunity}) {
+function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpdated}) {
   const chart = d.chart || []
   const min = Math.min(...chart.map(x=>x.close)), max=Math.max(...chart.map(x=>x.close))
   const points = chart.map((p,i)=>`${i/(chart.length-1||1)*100},${96-(p.close-min)/(max-min||1)*84}`).join(' ')
@@ -444,7 +444,6 @@ function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpda
       </div>)}</div>
       <p className="muted tiny">One snapshot per trading date. Same-day refreshes update that day's record. History is stored in this browser on this device.</p>
     </section>}
-    <button className="text-btn journal-log-btn" onClick={()=>logOpportunity(d)}>+ Log opportunity</button>
     {Array.isArray(d.score_breakdown) && d.score_breakdown.length > 0 && <div className="panel score-breakdown-panel">
       <div className="section-title">Technical score breakdown <span className="pill">Existing rules · unchanged</span></div>
       <div className="score-breakdown-grid">{d.score_breakdown.map((item,i)=><div className="score-rule-row" key={i}>
