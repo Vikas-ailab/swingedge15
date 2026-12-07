@@ -331,7 +331,7 @@ async function load(sym=symbol) {
         {top5Busy && top5.length===0 && <p className="muted">Loading the latest Top 5 list…</p>}
         {!top5Busy && top5.length===0 && <p className="muted">No Top 5 recommendations are available yet. Open Top 5 and refresh the shortlist.</p>}
         <div className="journal-top5-list">
-          {top5.slice(0,5).map((stock,index)=>{
+          {[...top5.slice(0,5), ...journal.filter(t=>!top5.some(s=>s.symbol===t.symbol)).map(t=>({symbol:t.symbol,score:t.score,price:t.referencePrice,as_of:t.recommendationDate,manual:true}))].map((stock,index)=>{
             const record=getJournalRecord(stock);
             return <article className="journal-stock-card" key={stock.symbol}>
               <div className="journal-stock-head">
@@ -377,7 +377,7 @@ async function load(sym=symbol) {
             </article>
           })}
         </div>
-        {journal.some(t=>!top5.some(s=>s.symbol===t.symbol)) && <><div className="section-title">Earlier recommendations</div>{journal.filter(t=>!top5.some(s=>s.symbol===t.symbol)).map(t=><div className="journal-trade" key={t.id}><div className="journal-trade-head"><div><b>{t.symbol}</b><small>{t.recommendationDate || new Date(t.date).toLocaleDateString('en-IN')} · Score {t.score ?? '—'}</small></div><span className="pill">{t.status}</span></div>{t.status==='Closed' && <div className="journal-closed"><b>{pct((Number(t.exitPrice)/Number(t.entryPrice)-1)*100)} · {tradingDaysBetween(t.entryDate,t.exitDate) ?? '—'} trading days</b></div>}</div>)}</>}
+
         <p className="muted tiny journal-footnote">Trading days count weekdays between entry and exit; NSE market holidays are not deducted. Journal data is saved in this browser on this device.</p>
       </section>}
       {tab==='analyze' && <>
