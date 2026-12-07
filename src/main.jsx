@@ -42,6 +42,9 @@ function App() {
     try { return JSON.parse(localStorage.getItem('swingedge-journal-v1') || '[]') } catch { return [] }
   })
   const [journalDraft, setJournalDraft] = useState({symbol:'', score:'', referencePrice:'', entryPrice:'', stopLoss:'', targetPrice:'', quantity:'1', context:null})
+  const [journalSearch, setJournalSearch] = useState('')
+  const [journalSuggestions, setJournalSuggestions] = useState([])
+  const [expandedExitId, setExpandedExitId] = useState(null)
 
   useEffect(() => {
     fetch(`${API}/universe`).then(r=>r.json()).then(d=>setUniverse(d.symbols||[])).catch(()=>{})
@@ -113,6 +116,19 @@ async function load(sym=symbol) {
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, showSuggestions, tab]);
+  useEffect(() => {
+    const term = journalSearch.trim();
+    if (tab !== 'journal' || term.length < 3) { setJournalSuggestions([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(API + '/stocks/search?q=' + encodeURIComponent(term), {signal: controller.signal});
+        const body = await response.json();
+        if (response.ok) setJournalSuggestions(body.results || []);
+      } catch (err) { if (err.name !== 'AbortError') setJournalSuggestions([]); }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [journalSearch, tab]);
   useEffect(() => { localStorage.setItem('se15-watchlist', JSON.stringify(watchlist)) }, [watchlist])
   useEffect(() => { localStorage.setItem('swingedge-journal-v1', JSON.stringify(journal)) }, [journal])
   useEffect(() => { localStorage.setItem('swingedge-score-history-v1', JSON.stringify(scoreHistory)) }, [scoreHistory])
@@ -216,6 +232,20 @@ async function load(sym=symbol) {
       entryPrice:'', entryDate:'', quantity:'', exitPrice:'', exitDate:''
     }, ...current]);
   }
+  function addManualJournalStock(stock) {
+    const sym = (typeof stock === 'string' ? stock : stock.symbol || '').trim().toUpperCase().replace('.NS','');
+    if (!sym) return;
+    if (journal.some(t=>t.symbol===sym && t.status!=='Closed')) { setJournalSearch(''); setJournalSuggestions([]); return; }
+    const today = localToday();
+    setJournal(current=>[{
+      id:`manual-${sym}-${Date.now()}`, symbol:sym, recommendationDate:today,
+      date:new Date().toISOString(), score:null, referencePrice:null, stopLoss:null,
+      targetPrice:null, recommendationSnapshot:{signal:'Manually added to journal'},
+      bought:true, status:'Awaiting entry', entryPrice:'', entryDate:'', quantity:'',
+      exitPrice:'', exitDate:'', manual:true
+    },...current]);
+    setJournalSearch(''); setJournalSuggestions([]);
+  }
   function updateJournal(id, patch) {
     setJournal(current => current.map(t => t.id === id ? {...t, ...patch} : t));
   }
@@ -287,6 +317,15 @@ async function load(sym=symbol) {
           <div className="metric"><span>Win rate</span><b>{closedJournal.length ? `${journalWinRate}%` : '—'}</b></div>
           <div className="metric"><span>Realised P&amp;L</span><b className={journalPnl>=0?'positive':'negative'}>₹{fmt(journalPnl)}</b></div>
         </div>
+        <div className="journal-manual-add">
+          <div className="section-title">Track another stock</div>
+          <p className="muted tiny">Add any NSE-listed stock, even if it is not in today's Top 5.</p>
+          <div className="journal-search-wrap">
+            <input value={journalSearch} onChange={e=>setJournalSearch(e.target.value)} placeholder="Search company name or NSE ticker (e.g. Choice International)" onKeyDown={e=>{if(e.key==='Enter' && journalSuggestions.length) addManualJournalStock(journalSuggestions[0]);}}/>
+            <button className="secondary-btn" onClick={()=>addManualJournalStock(journalSearch)}>Add ticker</button>
+            {journalSuggestions.length>0 && <div className="journal-suggestions">{journalSuggestions.map(item=><button key={item.symbol} onClick={()=>addManualJournalStock(item)}><span>{item.name}</span><small>{item.symbol} · NSE</small></button>)}</div>}
+          </div>
+        </div>
         <div className="section-title journal-list-title">Today's Top 5 recommendations <span className="pill">{top5.length} stocks</span></div>
         {top5Meta && <p className="muted tiny">{top5Meta}</p>}
         {top5Busy && top5.length===0 && <p className="muted">Loading the latest Top 5 list…</p>}
@@ -310,20 +349,29 @@ async function load(sym=symbol) {
                 <div className="journal-result-main"><span>Realised return</span><b className={Number(record.exitPrice)>=Number(record.entryPrice)?'positive':'negative'}>{pct((Number(record.exitPrice)/Number(record.entryPrice)-1)*100)}</b></div>
                 <div className="journal-result-grid"><span>Profit / loss <b className={Number(record.exitPrice)>=Number(record.entryPrice)?'positive':'negative'}>₹{fmt((Number(record.exitPrice)-Number(record.entryPrice))*Number(record.quantity||0))}</b></span><span>Holding period <b>{tradingDaysBetween(record.entryDate,record.exitDate)} trading days</b></span><span>Buy date <b>{record.entryDate}</b></span><span>Exit date <b>{record.exitDate}</b></span></div>
               </div> : <div className="journal-entry-form">
-                <div className="journal-step-label"><span>YOUR POSITION</span><span className="journal-bought">Bought · Entry pending</span></div>
-                <div className="journal-form-grid">
-                  <label>Buy price (₹)<input type="number" min="0" step="0.05" value={record.entryPrice ?? ''} onChange={e=>updateJournal(record.id,{entryPrice:e.target.value})} placeholder="Actual buy price"/></label>
-                  <label>Quantity<input type="number" min="1" step="1" value={record.quantity ?? ''} onChange={e=>updateJournal(record.id,{quantity:e.target.value})} placeholder="Shares"/></label>
-                  <label className="journal-date-field">Entry date<input type="date" value={record.entryDate || ''} max={localToday()} onChange={e=>updateJournal(record.id,{entryDate:e.target.value})}/></label>
-                </div>
-                {record.status==='Awaiting entry' ? <button className="primary-btn full" disabled={!(Number(record.entryPrice)>0)||!(Number(record.quantity)>0)||!record.entryDate} onClick={()=>updateJournal(record.id,{status:'Open'})}>Save buy details</button>
-                : <><div className="journal-step-label journal-exit-label"><span>EXIT DETAILS</span><span>Update when you sell</span></div>
+                {record.status==='Awaiting entry' ? <>
+                  <div className="journal-step-label"><span>YOUR POSITION</span><span className="journal-bought">Bought · Entry pending</span></div>
                   <div className="journal-form-grid">
-                    <label>Exit price (₹)<input type="number" min="0" step="0.05" value={record.exitPrice ?? ''} onChange={e=>updateJournal(record.id,{exitPrice:e.target.value})} placeholder="Actual sell price"/></label>
-                    <label className="journal-date-field">Exit date<input type="date" value={record.exitDate || ''} min={record.entryDate || undefined} max={localToday()} onChange={e=>updateJournal(record.id,{exitDate:e.target.value})}/></label>
+                    <label>Buy price (₹)<input type="number" min="0" step="0.05" value={record.entryPrice ?? ''} onChange={e=>updateJournal(record.id,{entryPrice:e.target.value})} placeholder="Actual buy price"/></label>
+                    <label>Quantity<input type="number" min="1" step="1" value={record.quantity ?? ''} onChange={e=>updateJournal(record.id,{quantity:e.target.value})} placeholder="Shares"/></label>
+                    <label className="journal-date-field">Entry date<input type="date" value={record.entryDate || ''} max={localToday()} onChange={e=>updateJournal(record.id,{entryDate:e.target.value})}/></label>
                   </div>
-                  <button className="primary-btn full" disabled={!(Number(record.exitPrice)>0)||!record.exitDate||record.exitDate<record.entryDate} onClick={()=>closeJournalTrade(record)}>Record exit &amp; calculate return</button>
-                  <div className="journal-live-pnl"><span>Unrealised / pending exit</span><b>{record.exitPrice && Number(record.exitPrice)>0 ? pct((Number(record.exitPrice)/Number(record.entryPrice)-1)*100) : 'Awaiting exit details'}</b></div>
+                  <button className="primary-btn full" disabled={!(Number(record.entryPrice)>0)||!(Number(record.quantity)>0)||!record.entryDate} onClick={()=>updateJournal(record.id,{status:'Open'})}>Save buy details</button>
+                </> : <>
+                  <div className="journal-open-position">
+                    <div><span>BUY PRICE</span><b>₹{fmt(record.entryPrice)}</b></div>
+                    <div><span>QUANTITY</span><b>{fmt(record.quantity)}</b></div>
+                    <div><span>ENTRY DATE</span><b>{record.entryDate}</b></div>
+                  </div>
+                  <button className="secondary-btn full journal-exit-toggle" onClick={()=>setExpandedExitId(expandedExitId===record.id?null:record.id)}>{expandedExitId===record.id ? 'Hide exit details' : '＋ Add exit details'}</button>
+                  {expandedExitId===record.id && <div className="journal-exit-editor">
+                    <div className="journal-step-label journal-exit-label"><span>EXIT DETAILS</span><span>Update when you sell</span></div>
+                    <div className="journal-form-grid">
+                      <label>Exit price (₹)<input type="number" min="0" step="0.05" value={record.exitPrice ?? ''} onChange={e=>updateJournal(record.id,{exitPrice:e.target.value})} placeholder="Actual sell price"/></label>
+                      <label className="journal-date-field">Exit date<input type="date" value={record.exitDate || ''} min={record.entryDate || undefined} max={localToday()} onChange={e=>updateJournal(record.id,{exitDate:e.target.value})}/></label>
+                    </div>
+                    <button className="primary-btn full" disabled={!(Number(record.exitPrice)>0)||!record.exitDate||record.exitDate<record.entryDate} onClick={()=>closeJournalTrade(record)}>Record exit &amp; calculate return</button>
+                  </div>}
                 </>}
               </div>}
             </article>
