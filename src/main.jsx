@@ -421,19 +421,18 @@ function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpda
         </div>;
       })()}
       <div className="score-history-list">{history.slice(-10).reverse().map((item,index)=><div className="score-history-row" key={item.asOf || item.capturedAt}>
-        <span>{item.asOf || new Date(item.capturedAt).toLocaleDateString('en-IN')}</span>
-        <b>{item.score}/{item.scoreMax}</b>
-        <span>{item.signal}</span>
-        <small>₹{fmt(item.price)} · Market: {item.marketSentiment}</small>
+        <div className="history-primary"><span>{item.asOf || new Date(item.capturedAt).toLocaleDateString('en-IN')}</span><b>{item.score}<small>/{item.scoreMax}</small></b></div>
+        <div className="history-secondary"><strong>{item.signal}</strong><span>₹{fmt(item.price)} <i>·</i> Market {item.marketSentiment}</span></div>
       </div>)}</div>
       <p className="muted tiny">One snapshot per trading date. Same-day refreshes update that day's record. History is stored in this browser on this device.</p>
     </section>}
     <button className="text-btn journal-log-btn" onClick={()=>logOpportunity(d)}>+ Log opportunity</button>
     {Array.isArray(d.score_breakdown) && d.score_breakdown.length > 0 && <div className="panel score-breakdown-panel">
       <div className="section-title">Technical score breakdown <span className="pill">Existing rules · unchanged</span></div>
-      <div className="metrics-grid">{d.score_breakdown.map((item,i)=><div className="metric" key={i}>
-        <span>{item.name}</span><b>{item.points_earned}/{item.points_possible}</b>
-        <small>{item.status}</small>
+      <div className="score-breakdown-grid">{d.score_breakdown.map((item,i)=><div className="score-rule-row" key={i}>
+        <span className={item.passed ? 'positive' : 'muted'}>{item.passed ? '✓' : '–'}</span>
+        <div><b>{item.name}</b><small>{item.status}</small></div>
+        <strong>{item.points_earned}<small>/{item.points_possible}</small></strong>
       </div>)}</div>
       <p className="muted tiny">This explains the current technical score; it does not change the existing score weights or entry conditions.</p>
     </div>}
