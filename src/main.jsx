@@ -213,10 +213,10 @@ async function load(sym=symbol) {
       : [...new Set(btSymbols.split(/[,\s]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
     if (!symbols.length) {
       if (btSource === 'top20') {
-        setBtError(top5Busy ? 'The Top 20 scan is still running. The backtest will start when the list is ready.' : 'Starting the Top 20 stock scan. The five-year backtest will start automatically when results are ready.');
+        setBtError(top5Busy ? 'Top 20 scan is still running. Please wait for it to finish.' : 'No Top 20 stocks are loaded. Open Top 20 and refresh the scan, or choose stocks manually.');
         if (!top5Busy) loadTop5(true);
       } else {
-        setBtError('Add at least one stock using the search box.');
+        setBtError('Add at least one stock first. Type CIPLA and tap Add ticker, or select a search suggestion.');
       }
       return;
     }
@@ -348,28 +348,49 @@ async function load(sym=symbol) {
         {top5.length===0 && !top5Busy && <p className="muted">No qualifying candidates returned. This is preferable to forcing weak trades.</p>}
         <div className="result-list">{top5.slice(0,5).map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{i+1}. {r.symbol}<small>{r.historical_probability_available?`OOS target hit rate ${r.historical_validation.target_hit_rate_pct}% · n=${r.historical_validation.trades}`:'Historical probability not validated'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Target ₹{fmt(r.target_10pct)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}</span></button>)}</div>
       </section>}
-      {tab==='backtest' && <section className="panel">
-        <div className="section-title">Strategy backtest <span className="pill">5 years · 15 sessions</span></div>
-        <p className="muted tiny">Uses the same six entry filters and 80/90 score threshold as Analyze. Signals are tested on historical daily data, with entry at the next session open.</p>
-        <label className="field-label">Stocks to test</label>
-        <select className="field-select" value={btSource} onChange={e=>{setBtSource(e.target.value);setBtResult(null);setBtError('');setBtShowSuggestions(false);setBtSearchSuggestions([])}}>
-          <option value="top20">Inbuilt Top 20 · Recommended</option>
-          <option value="manual">Manually select stocks</option>
-        </select>
-        {btSource==='top20'
-          ? <p className="muted tiny">Automatically tests the 20 highest-scoring stocks from the latest completed Top 20 scan. {scanResults.length ? 'Top 20 list is ready; the five-year backtest starts automatically.' : top5Busy ? 'Waiting for the Top 20 scan to finish; the backtest will start automatically.' : 'No qualifying stocks are available from the latest scan. Refresh the Top 20 scan and try again.'}</p>
-          : <><div className="search-wrap">
-              <div className="search-box"><Search size={18}/><input value={btSearchQuery} onChange={e=>{setBtSearchQuery(e.target.value);setBtShowSuggestions(true)}} placeholder="Company name or ticker (type 3 letters)"/></div>
-              {btShowSuggestions && btSearchSuggestions.length>0 && <div className="suggestions">{btSearchSuggestions.map(item=><button key={item.symbol} onClick={()=>{setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),item.symbol])].join(','));setBtSearchQuery('');setBtShowSuggestions(false);setBtSearchSuggestions([]);setBtResult(null);setBtError('')}}><span className="suggestion-name">{item.name}</span><span className="suggestion-ticker">{item.symbol} · NSE</span></button>)}</div>}
-            </div>
-            <div className="bt-selected-list">{btSymbols.split(',').map(x=>x.trim()).filter(Boolean).map(sym=><button type="button" className="pill" key={sym} onClick={()=>{setBtSymbols(old=>old.split(',').map(x=>x.trim()).filter(x=>x && x!==sym).join(','));setBtResult(null)}}>{sym} ×</button>)}</div>
-            <p className="muted tiny">Search and select one or more NSE stocks. Up to 30 stocks can be tested.</p>
-          </>}
-        <p className="muted tiny">Up to 30 stocks · 5 years · 10% target · 2× ATR stop · 15-session holding window · estimated costs included.</p>
-        <button className="primary-btn full" onClick={runBacktest} disabled={btBusy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
-        {btError && <p className="error-inline">{btError}</p>}
-        {btResult && <><div className="section-title">Out-of-sample results · unseen 30%</div><div className="metrics-grid">{[['Trades',btResult.portfolio_summary?.trades],['Net-positive win rate',btResult.portfolio_summary?.win_rate_pct==null?'—':`${btResult.portfolio_summary.win_rate_pct}%`],['Target hit rate',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':`${btResult.portfolio_summary.target_hit_rate_pct}%`],['95% hit-rate interval',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>`${x}%`).join('–')||'—'],['Avg net return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':`${btResult.portfolio_summary.avg_net_return_pct}%`],['Profit factor',btResult.portfolio_summary?.profit_factor??'—']].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v??'—'}</b></div>)}</div>
-          <div className="section-title">Five-year results by stock</div>{btResult.results.map(r=><div className="watch-row" key={r.symbol}><div><b>{r.symbol}</b><small>Full period: {r.full_period?.trades ?? '—'} trades · avg {r.full_period?.avg_net_return_pct==null?'—':`${r.full_period.avg_net_return_pct}%`} / trade · trade-sequence DD (not portfolio) {r.full_period?.max_drawdown_pct==null?'—':`${r.full_period.max_drawdown_pct}%`}<br/>Out-of-sample: {r.out_of_sample?.trades||0} trades · target hit {r.out_of_sample?.target_hit_rate_pct==null?'—':`${r.out_of_sample.target_hit_rate_pct}%`} · avg {r.out_of_sample?.avg_net_return_pct==null?'—':`${r.out_of_sample.avg_net_return_pct}%`} / trade · profit factor {r.out_of_sample?.profit_factor??'—'}</small></div></div>)}{btResult.errors.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}<p className="muted tiny">{btResult.validation}</p><p className="muted tiny">Scope: current Top 20 shortlist tested against historical prices. This is not a point-in-time Nifty 500 universe test; stocks that later left the index are not included. Per-trade returns are not a portfolio return because trades can overlap.</p></>}
+      {tab==='backtest' && <section className="panel backtest-panel">
+        <div className="backtest-head">
+          <div><div className="section-title">Backtest</div><p className="muted tiny">Test the existing SwingEdge entry rules against five years of daily prices.</p></div>
+          <span className="pill">5Y</span>
+        </div>
+        <div className="backtest-controls">
+          <label className="field-label">Stock universe</label>
+          <select className="field-select" value={btSource} onChange={e=>{setBtSource(e.target.value);setBtResult(null);setBtError('');setBtShowSuggestions(false);setBtSearchSuggestions([]);btAutoRunRef.current=false}}>
+            <option value="top20">Top 20 shortlist</option>
+            <option value="manual">Choose stocks</option>
+          </select>
+          {btSource==='top20'
+            ? <p className="muted tiny">{top5Busy ? 'Top 20 scan in progress. Backtest will be available when it finishes.' : scanResults.length ? 'Uses the 20 highest-scoring stocks from the latest completed scan.' : 'No shortlist loaded yet. Open Top 20 and refresh the scan, or choose stocks manually.'}</p>
+            : <><div className="search-wrap backtest-search">
+                <div className="search-box"><Search size={17}/><input value={btSearchQuery} onChange={e=>{setBtSearchQuery(e.target.value);setBtShowSuggestions(true)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const exact=btSearchSuggestions.find(x=>x.symbol.toUpperCase()===btSearchQuery.trim().toUpperCase());if(exact){setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),exact.symbol])].join(','));setBtSearchQuery('');setBtShowSuggestions(false);setBtSearchSuggestions([])}else if(/^[A-Z0-9&.-]{2,20}$/i.test(btSearchQuery.trim())){setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),btSearchQuery.trim().toUpperCase().replace('.NS','')])].join(','));setBtSearchQuery('');setBtShowSuggestions(false)}}}} placeholder="Search company or type ticker, e.g. CIPLA"/></div>
+                {btShowSuggestions && btSearchSuggestions.length>0 && <div className="suggestions">{btSearchSuggestions.map(item=><button key={item.symbol} onClick={()=>{setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),item.symbol])].join(','));setBtSearchQuery('');setBtShowSuggestions(false);setBtSearchSuggestions([]);setBtResult(null);setBtError('')}}><span className="suggestion-name">{item.name}</span><span className="suggestion-ticker">{item.symbol} · NSE</span></button>)}</div>}
+              </div>
+              <div className="backtest-add-row"><span className="muted tiny">Add a ticker directly if it doesn't appear.</span><button className="secondary-btn" disabled={!btSearchQuery.trim()} onClick={()=>{const s=btSearchQuery.trim().toUpperCase().replace('.NS','');if(/^[A-Z0-9&.-]{2,20}$/.test(s)){setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),s])].join(','));setBtSearchQuery('');setBtShowSuggestions(false);setBtSearchSuggestions([]);setBtResult(null);setBtError('')}}}>Add ticker</button></div>
+              <div className="bt-selected-list">{btSymbols.split(',').map(x=>x.trim()).filter(Boolean).map(sym=><button type="button" className="pill" key={sym} onClick={()=>{setBtSymbols(old=>old.split(',').map(x=>x.trim()).filter(x=>x && x!==sym).join(','));setBtResult(null)}}>{sym} ×</button>)}</div>
+            </>}
+        </div>
+        <div className="backtest-ruleline"><span>Entry score ≥80/90</span><span>10% target</span><span>2× ATR stop</span><span>15 sessions</span></div>
+        <button className="primary-btn full backtest-run" onClick={runBacktest} disabled={btBusy || (btSource==='manual' && !btSymbols.trim())}>{btBusy?<><RefreshCw className="spin" size={16}/> Testing historical data…</>:<><Activity size={16}/> Run 5-year backtest</>}</button>
+        {btError && <div className="backtest-message error-inline">{btError}</div>}
+        {btBusy && <p className="muted tiny backtest-progress">Fetching five years of daily prices and applying the existing entry filters. This may take a little time.</p>}
+        {btResult && <>
+          <div className="backtest-results-head"><div className="section-title">Out-of-sample performance</div><span className="muted tiny">Final 30% · unseen period</span></div>
+          <div className="backtest-metrics">
+            {[
+              ['Trades',btResult.portfolio_summary?.trades??0],
+              ['Win rate',btResult.portfolio_summary?.win_rate_pct==null?'—':btResult.portfolio_summary.win_rate_pct+'%'],
+              ['Target hit',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':btResult.portfolio_summary.target_hit_rate_pct+'%'],
+              ['Avg return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':btResult.portfolio_summary.avg_net_return_pct+'%'],
+              ['Profit factor',btResult.portfolio_summary?.profit_factor??'—'],
+              ['95% hit-rate range',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>x+'%').join('–')||'—']
+            ].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v}</b></div>)}
+          </div>
+          {(!btResult.results?.length && btResult.errors?.length>0) && <div className="backtest-message error-inline">Historical data could not be retrieved for the selected stock. See the data error below.</div>}
+          {btResult.portfolio_summary?.trades===0 && <div className="backtest-message muted">No qualifying entries were found in the out-of-sample period. This is a valid result: the rules did not produce a qualifying setup in that sample.</div>}
+          {btResult.results?.length>0 && <><div className="section-title backtest-stock-title">Stock-level results</div><div className="backtest-stock-list">{btResult.results.map(r=><div className="backtest-stock-row" key={r.symbol}><b>{r.symbol}</b><div><span>Full period</span><strong>{r.full_period?.trades??0} trades · {r.full_period?.avg_net_return_pct==null?'—':r.full_period.avg_net_return_pct+'% avg'}</strong></div><div><span>Out of sample</span><strong>{r.out_of_sample?.trades??0} trades · {r.out_of_sample?.target_hit_rate_pct==null?'—':r.out_of_sample.target_hit_rate_pct+'% target hit'}</strong></div></div>)}</div></>}
+          {btResult.errors?.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}
+          <p className="muted tiny backtest-foot">{btResult.validation} Portfolio returns are not calculated; overlapping trades are not independent. Current shortlist testing can have survivorship bias.</p>
+        </>}
       </section>}
       {tab==='journal' && <section className="panel journal-panel">
         <div className="journal-intro">
