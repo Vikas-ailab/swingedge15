@@ -375,17 +375,15 @@ function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpda
     <div className="price-line"><strong>₹{fmt(d.price)}</strong><span className={d.change_pct>=0?'positive':'negative'}>{pct(d.change_pct)} today</span></div>
     <div className="chart-wrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#55e4a5" stopOpacity=".25"/><stop offset="100%" stopColor="#55e4a5" stopOpacity="0"/></linearGradient></defs><polygon points={`0,100 ${points} 100,100`} fill="url(#fade)"/><polyline points={points} fill="none" stroke="#55e4a5" strokeWidth="1.6" vectorEffect="non-scaling-stroke"/></svg><div className="chart-labels"><span>90 trading days</span><span>Latest close</span></div></div>
     <div className={`signal-box ${d.entry_ready ? 'signal-enter' : d.score >= 50 ? 'signal-radar' : 'signal-no-trade'}`}>
-  <div>
-    <span className="muted tiny">RULE-BASED SCORE</span>
-    <div className="signal-title">
-      {d.entry_status || d.signal || 'WAIT FOR CONFIRMATION'}
+      <div className="signal-copy">
+        <span className="muted tiny">RULE-BASED SCORE</span>
+        <div className="signal-title">{d.entry_ready ? 'ENTRY READY' : 'WAIT'}</div>
+        <small>{d.entry_ready ? 'Filters passed' : ((d.entry_warnings || [])[0] || 'Entry filters pending')}</small>
+      </div>
+      <div className={`score-ring ${d.entry_ready ? 'good' : d.score >= 50 ? 'mid' : 'bad'}`}>
+        <b>{d.score}</b><small>/90</small>
+      </div>
     </div>
-    <small>{d.entry_ready ? 'All entry filters passed. Verify the live quote and your risk before acting.' : (d.entry_warnings || []).slice(0,2).join(' · ') || 'Setup does not currently qualify.'}</small>
-  </div>
-  <div className={`score-ring ${d.entry_ready ? 'good' : d.score >= 50 ? 'mid' : 'bad'}`}>
-    <b>{d.score}</b><small>/90</small>
-  </div>
-</div>
     <section className="panel decision-guidance-panel decision-compact">
       <div className="decision-compact-head">
         <div className="section-title">Entry plan</div>
