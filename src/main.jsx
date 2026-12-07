@@ -212,7 +212,12 @@ async function load(sym=symbol) {
       ? [...new Set([...scanResults].sort((a,b)=>Number(b.score??-1)-Number(a.score??-1)).slice(0,20).map(item=>item.symbol))]
       : [...new Set(btSymbols.split(/[,\s]+/).map(s=>s.trim().toUpperCase().replace('.NS','')).filter(Boolean))].slice(0,30);
     if (!symbols.length) {
-      setBtError(btSource === 'top20' ? 'The Top 20 list is not ready yet. Wait for the stock scan to finish, then try again.' : 'Add at least one stock using the search box.');
+      if (btSource === 'top20') {
+        setBtError(top5Busy ? 'The Top 20 scan is still running. The backtest will start when the list is ready.' : 'Starting the Top 20 stock scan. The five-year backtest will start automatically when results are ready.');
+        if (!top5Busy) loadTop5(true);
+      } else {
+        setBtError('Add at least one stock using the search box.');
+      }
       return;
     }
     setBtBusy(true); setBtError(''); setBtResult(null);
@@ -360,7 +365,7 @@ async function load(sym=symbol) {
             <p className="muted tiny">Search and select one or more NSE stocks. Up to 30 stocks can be tested.</p>
           </>}
         <p className="muted tiny">Up to 30 stocks · 5 years · 10% target · 2× ATR stop · 15-session holding window · estimated costs included.</p>
-        <button className="primary-btn full" onClick={runBacktest} disabled={btBusy || top5Busy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
+        <button className="primary-btn full" onClick={runBacktest} disabled={btBusy}>{btBusy?<><RefreshCw className="spin" size={16}/> Running backtest…</>:<><Activity size={16}/> Run backtest</>}</button>
         {btError && <p className="error-inline">{btError}</p>}
         {btResult && <><div className="section-title">Out-of-sample results · unseen 30%</div><div className="metrics-grid">{[['Trades',btResult.portfolio_summary?.trades],['Net-positive win rate',btResult.portfolio_summary?.win_rate_pct==null?'—':`${btResult.portfolio_summary.win_rate_pct}%`],['Target hit rate',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':`${btResult.portfolio_summary.target_hit_rate_pct}%`],['95% hit-rate interval',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>`${x}%`).join('–')||'—'],['Avg net return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':`${btResult.portfolio_summary.avg_net_return_pct}%`],['Profit factor',btResult.portfolio_summary?.profit_factor??'—']].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v??'—'}</b></div>)}</div>
           <div className="section-title">Five-year results by stock</div>{btResult.results.map(r=><div className="watch-row" key={r.symbol}><div><b>{r.symbol}</b><small>Full period: {r.full_period?.trades ?? '—'} trades · avg {r.full_period?.avg_net_return_pct==null?'—':`${r.full_period.avg_net_return_pct}%`} / trade · trade-sequence DD (not portfolio) {r.full_period?.max_drawdown_pct==null?'—':`${r.full_period.max_drawdown_pct}%`}<br/>Out-of-sample: {r.out_of_sample?.trades||0} trades · target hit {r.out_of_sample?.target_hit_rate_pct==null?'—':`${r.out_of_sample.target_hit_rate_pct}%`} · avg {r.out_of_sample?.avg_net_return_pct==null?'—':`${r.out_of_sample.avg_net_return_pct}%`} / trade · profit factor {r.out_of_sample?.profit_factor??'—'}</small></div></div>)}{btResult.errors.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}<p className="muted tiny">{btResult.validation}</p><p className="muted tiny">Scope: current Top 20 shortlist tested against historical prices. This is not a point-in-time Nifty 500 universe test; stocks that later left the index are not included. Per-trade returns are not a portfolio return because trades can overlap.</p></>}
