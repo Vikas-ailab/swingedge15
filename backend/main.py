@@ -635,9 +635,9 @@ def backtest(payload: dict):
         raise HTTPException(400, "period must be 2y, 5y, 10y, or max.")
     target_pct = float(payload.get("target_pct", 10))
     horizon = int(payload.get("horizon_sessions", 15))
-    min_score = int(payload.get("min_score", 68))
+    min_score = max(80, int(payload.get("min_score", 80)))
     cost_bps = float(payload.get("round_trip_cost_bps", 30))
-    if not (1 <= target_pct <= 30 and 1 <= horizon <= 30 and 0 <= cost_bps <= 500 and 0 <= min_score <= 100):
+    if not (1 <= target_pct <= 30 and 1 <= horizon <= 30 and 0 <= cost_bps <= 500 and 80 <= min_score <= 90):
         raise HTTPException(400, "Invalid parameters. Check target, horizon, score, and costs.")
     results, errors = [], []
     for raw in dict.fromkeys(str(s).strip().upper().replace(".NS", "") for s in symbols):
@@ -660,7 +660,7 @@ def backtest(payload: dict):
             errors.append({"symbol": raw, "error": str(exc)[:240]})
     return {
         "results": results, "portfolio_summary": summarize_portfolio(results), "errors": errors,
-        "validation": "Chronological 70/30 split; entry next session open; ambiguous target/stop bars treated as stop-first. Research baseline, not proof of future profitability.",
+        "validation": "Exact Analyze entry checklist and >=80/90 technical score; chronological 70/30 split; entry next session open; ambiguous target/stop bars treated as stop-first. Research baseline, not proof of future profitability.",
         "generated_at": utc_now(),
     }
 
