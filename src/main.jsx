@@ -33,6 +33,10 @@ function App() {
   const [btBusy, setBtBusy] = useState(false)
   const [btResult, setBtResult] = useState(null)
   const [btError, setBtError] = useState('')
+  const [journal, setJournal] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('swingedge-journal-v1') || '[]') } catch { return [] }
+  })
+  const [journalDraft, setJournalDraft] = useState({symbol:'', score:'', referencePrice:'', entryPrice:'', stopLoss:'', targetPrice:'', quantity:'1'})
 
   useEffect(() => {
     fetch(`${API}/universe`).then(r=>r.json()).then(d=>setUniverse(d.symbols||[])).catch(()=>{})
@@ -72,6 +76,11 @@ async function load(sym=symbol) {
     return () => clearInterval(id)
   }, [auto, intervalSec, symbol, fundamentals, tab])
   useEffect(() => { localStorage.setItem('se15-watchlist', JSON.stringify(watchlist)) }, [watchlist])
+  useEffect(() => { localStorage.setItem('swingedge-journal-v1', JSON.stringify(journal)) }, [journal])
+  const closedJournal = journal.filter(t => t.status === 'Closed' && Number.isFinite(Number(t.entryPrice)) && Number.isFinite(Number(t.exitPrice)))
+  const journalWins = closedJournal.filter(t => Number(t.exitPrice) > Number(t.entryPrice))
+  const journalPnl = closedJournal.reduce((sum,t) => sum + (Number(t.exitPrice)-Number(t.entryPrice))*Number(t.quantity || 1), 0)
+  const journalWinRate = closedJournal.length ? Math.round(journalWins.length / closedJournal.length * 100) : 0
   const suggestions = useMemo(() => query ? universe.filter(s=>s.includes(query.toUpperCase())).slice(0,8) : [], [query, universe])
   const saved = watchlist.includes(symbol)
   function toggleWatch(s=symbol) { setWatchlist(old => old.includes(s) ? old.filter(x=>x!==s) : [...old,s]) }
@@ -131,6 +140,39 @@ async function load(sym=symbol) {
     else top5PollRef.current += 1;
     return () => { top5PollRef.current += 1; };
   }, [tab]);
+  function logOpportunity(stock) {
+    setJournalDraft({
+      symbol: stock.symbol || '', score: String(stock.score ?? ''),
+      referencePrice: String(stock.price ?? ''), entryPrice: '',
+      stopLoss: String(stock.indicative_stop ?? ''),
+      targetPrice: String(stock.target_10pct ?? ''), quantity: '1'
+    })
+    setTab('journal')
+  }
+  function addJournalCall() {
+    const symbolValue = journalDraft.symbol.trim().toUpperCase().replace('.NS','')
+    const reference = Number(journalDraft.referencePrice)
+    if (!symbolValue || !(reference > 0)) return
+    const entry = Number(journalDraft.entryPrice)
+    const hasEntry = journalDraft.entryPrice !== '' && entry > 0
+    setJournal(current => [{
+      id: `call-${Date.now()}`, symbol: symbolValue, date: new Date().toISOString(),
+      score: Number(journalDraft.score) || null, referencePrice: reference,
+      entryPrice: hasEntry ? entry : null, exitPrice: null,
+      stopLoss: Number(journalDraft.stopLoss) || null, targetPrice: Number(journalDraft.targetPrice) || null,
+      quantity: Math.max(1, Number(journalDraft.quantity) || 1),
+      status: hasEntry ? 'Open' : 'Awaiting entry'
+    }, ...current])
+    setJournalDraft({symbol:'', score:'', referencePrice:'', entryPrice:'', stopLoss:'', targetPrice:'', quantity:'1'})
+  }
+  function updateJournal(id, patch) {
+    setJournal(current => current.map(t => t.id === id ? {...t, ...patch} : t))
+  }
+  function closeJournalTrade(trade) {
+    const entry = Number(trade.entryPrice), exit = Number(trade.exitPrice)
+    if (!(entry > 0) || !(exit > 0)) return
+    updateJournal(trade.id, {status:'Closed', closedAt:new Date().toISOString()})
+  }
   function exportCSV() {
     const rows = scanResults.map(r=>[r.symbol,r.price,r.score,r.signal,r.target_10pct,r.indicative_stop,r.rsi14,r.return_20d_pct].join(','))
     const blob = new Blob([['Symbol,Price,Score,Signal,10% Target,Indicative Stop,RSI14,20D Return %',...rows].join('\\n')], {type:'text/csv'})
@@ -154,7 +196,7 @@ async function load(sym=symbol) {
         <h1>Find your next<br/><em>trading opportunity.</em></h1>
         <p>Research-driven stock analysis and trading opportunities across the Nifty 500.</p>
       </section>
-      <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
+      <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='journal'?'active':''} onClick={()=>setTab('journal')}>Journal</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
         <div className="section-title">Top 5 opportunities</div>
         <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating shortlist…</>:<><Activity size={16}/> Refresh shortlist</>}</button>
@@ -171,13 +213,51 @@ async function load(sym=symbol) {
         {btResult && <><div className="section-title">Out-of-sample pooled summary</div><div className="metrics-grid">{[['Trades',btResult.portfolio_summary?.trades],['Target hit rate',btResult.portfolio_summary?.target_hit_rate_pct==null?'—':`${btResult.portfolio_summary.target_hit_rate_pct}%`],['95% hit-rate interval',btResult.portfolio_summary?.target_hit_rate_95ci_pct?.map(x=>`${x}%`).join('–')||'—'],['Avg net return / trade',btResult.portfolio_summary?.avg_net_return_pct==null?'—':`${btResult.portfolio_summary.avg_net_return_pct}%`],['Profit factor',btResult.portfolio_summary?.profit_factor??'—']].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v??'—'}</b></div>)}</div>
           <div className="section-title">Per-symbol results</div>{btResult.results.map(r=><div className="watch-row" key={r.symbol}><div><b>{r.symbol}</b><small>OOS: {r.out_of_sample?.trades||0} trades · hit rate {r.out_of_sample?.target_hit_rate_pct==null?'—':`${r.out_of_sample.target_hit_rate_pct}%`} · avg net {r.out_of_sample?.avg_net_return_pct==null?'—':`${r.out_of_sample.avg_net_return_pct}%`}</small></div></div>)}{btResult.errors.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}<p className="muted tiny">{btResult.validation}</p></>}
       </section>}
+      {tab==='journal' && <section className="panel journal-panel">
+        <div className="section-title">Trade journal <span className="pill">Saved on this device</span></div>
+        <div className="metrics-grid journal-stats">
+          <div className="metric"><span>Closed trades</span><b>{closedJournal.length}</b></div>
+          <div className="metric"><span>Win rate</span><b>{closedJournal.length ? `${journalWinRate}%` : '—'}</b></div>
+          <div className="metric"><span>Realised P&amp;L</span><b className={journalPnl >= 0 ? 'positive' : 'negative'}>₹{fmt(journalPnl)}</b></div>
+        </div>
+        <div className="section-title">Log an opportunity</div>
+        <p className="muted tiny">Record the call first. Add your actual entry when you execute it; the reference price is not treated as your fill price.</p>
+        <div className="journal-form-grid">
+          <label>Symbol<input value={journalDraft.symbol} onChange={e=>setJournalDraft(d=>({...d,symbol:e.target.value.toUpperCase()}))} placeholder="e.g. BEL"/></label>
+          <label>Setup score<input type="number" value={journalDraft.score} onChange={e=>setJournalDraft(d=>({...d,score:e.target.value}))} placeholder="e.g. 82"/></label>
+          <label>Call reference price (₹)<input type="number" value={journalDraft.referencePrice} onChange={e=>setJournalDraft(d=>({...d,referencePrice:e.target.value}))} placeholder="Reference price"/></label>
+          <label>Actual entry price (₹)<input type="number" value={journalDraft.entryPrice} onChange={e=>setJournalDraft(d=>({...d,entryPrice:e.target.value}))} placeholder="Optional until bought"/></label>
+          <label>Stop-loss (₹)<input type="number" value={journalDraft.stopLoss} onChange={e=>setJournalDraft(d=>({...d,stopLoss:e.target.value}))} placeholder="Optional"/></label>
+          <label>Target (₹)<input type="number" value={journalDraft.targetPrice} onChange={e=>setJournalDraft(d=>({...d,targetPrice:e.target.value}))} placeholder="Optional"/></label>
+          <label>Quantity<input type="number" min="1" value={journalDraft.quantity} onChange={e=>setJournalDraft(d=>({...d,quantity:e.target.value}))}/></label>
+        </div>
+        <button className="primary-btn full" onClick={addJournalCall} disabled={!journalDraft.symbol.trim() || !(Number(journalDraft.referencePrice)>0)}>Save opportunity</button>
+        <div className="section-title">Recorded calls <span className="pill">{journal.length}</span></div>
+        {journal.length===0 ? <p className="muted">No calls recorded yet. Use “Log opportunity” from a stock analysis to prefill the details.</p> : journal.map(t=><div className="journal-trade" key={t.id}>
+          <div className="journal-trade-head"><div><b>{t.symbol}</b><small>{new Date(t.date).toLocaleDateString('en-IN')} · Score {t.score ?? '—'} · Reference ₹{fmt(t.referencePrice)}</small></div><span className={t.status==='Closed'?'pill':t.status==='Open'?'journal-open':'pill'}>{t.status}</span></div>
+          <div className="journal-levels"><span>Stop ₹{fmt(t.stopLoss)}</span><span>Target ₹{fmt(t.targetPrice)}</span></div>
+          {t.status!=='Closed' ? <>
+            <div className="journal-form-grid journal-edit-grid">
+              <label>Entry price (₹)<input type="number" value={t.entryPrice ?? ''} onChange={e=>updateJournal(t.id,{entryPrice:e.target.value})} placeholder="Enter buy price"/></label>
+              <label>Exit price (₹)<input type="number" value={t.exitPrice ?? ''} onChange={e=>updateJournal(t.id,{exitPrice:e.target.value})} placeholder="Enter sell price"/></label>
+              <label>Quantity<input type="number" min="1" value={t.quantity ?? 1} onChange={e=>updateJournal(t.id,{quantity:e.target.value})}/></label>
+            </div>
+            <div className="journal-actions">
+              <button className="secondary-btn" onClick={()=>updateJournal(t.id,{status:Number(t.entryPrice)>0?'Open':'Awaiting entry'})}>Save entry</button>
+              <button className="primary-btn" onClick={()=>closeJournalTrade(t)} disabled={!(Number(t.entryPrice)>0) || !(Number(t.exitPrice)>0)}>Record exit &amp; close</button>
+              <button className="text-btn" onClick={()=>setJournal(current=>current.filter(x=>x.id!==t.id))}>Delete</button>
+            </div>
+          </> : <div className="journal-closed"><span>Entry ₹{fmt(t.entryPrice)} · Exit ₹{fmt(t.exitPrice)} · Qty {t.quantity}</span><b className={Number(t.exitPrice)>=Number(t.entryPrice)?'positive':'negative'}>₹{fmt((Number(t.exitPrice)-Number(t.entryPrice))*Number(t.quantity||1))} ({pct((Number(t.exitPrice)/Number(t.entryPrice)-1)*100)})</b><button className="text-btn" onClick={()=>setJournal(current=>current.filter(x=>x.id!==t.id))}>Delete</button></div>}
+        </div>)}
+        <p className="muted tiny">Win rate is calculated from closed trades with an actual entry and exit. Journal data is stored in this browser on this device; clearing browser data or changing devices will not carry it over.</p>
+      </section>}
       {tab==='analyze' && <>
         <section className="search-wrap">
           <div className="search-box"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&load(query||symbol)} placeholder="Search NSE symbol (e.g. BEL, TCS)"/><button onClick={()=>load(query||symbol)} disabled={loading}>{loading?'…':'Go'}</button></div>
           {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setQuery(s);load(s)}}>{s}<span>NSE</span></button>)}</div>}
         </section>
         {error && <div className="error-box">{error}</div>}
-        {data && <StockCard data={data} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated}/>}
+        {data && <StockCard data={data} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated} logOpportunity={logOpportunity}/>}
 
 {hourlyData && <section className="panel">
   <h3>Hourly Trend · {hourlyData.symbol}</h3>
@@ -220,7 +300,7 @@ async function load(sym=symbol) {
         <p className="muted">Enter comma-separated Nifty 500 symbols. Free data providers may rate-limit larger scans.</p>
         <textarea value={scanSymbols} onChange={e=>setScanSymbols(e.target.value)} rows="3" placeholder="RELIANCE, INFY, BEL..."/>
         <button className="primary-btn full" onClick={scan} disabled={scanBusy}>{scanBusy?<><RefreshCw className="spin" size={16}/> Scanning…</>:<><Activity size={16}/> Scan symbols</>}</button>
-        {scanResults.length>0 && <><div className="scan-head"><b>{scanResults.length} results</b><button className="text-btn" onClick={exportCSV}><Download size={15}/> CSV</button></div><div className="result-list">{scanResults.map(r=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{r.symbol}<small>{r.signal}</small></span><span className="result-metrics"><b>{fmt(r.price)}</b><small>Score {r.score}/100</small></span><span className={`score ${r.score>=68?'good':r.score>=48?'mid':'bad'}`}>{r.score}</span></button>)}</div></>}
+        {scanResults.length>0 && <><div className="scan-head"><b>{scanResults.length} results</b><button className="text-btn" onClick={exportCSV}><Download size={15}/> CSV</button></div><div className="result-list">{scanResults.map(r=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{r.symbol}<small>{r.signal}</small></span><span className="result-metrics"><b>{fmt(r.price)}</b><small>Score {r.score}/90</small></span><span className={`score ${r.score>=68?'good':r.score>=48?'mid':'bad'}`}>{r.score}</span></button>)}</div></>}
         {scanErrors.map((e,i)=><p className="error-inline" key={i}>{e.symbol}: {e.error}</p>)}
       </section>}
       
@@ -230,7 +310,7 @@ async function load(sym=symbol) {
     <footer><span><Wifi size={13}/> Daily data · May be delayed</span><span>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : 'Awaiting data'}</span></footer>
   </div>
 }
-function StockCard({data:d,saved,toggleWatch,loading,refresh,lastUpdated}) {
+function StockCard({data:d,saved,toggleWatch,loading,refresh,lastUpdated,logOpportunity}) {
   const chart = d.chart || []
   const min = Math.min(...chart.map(x=>x.close)), max=Math.max(...chart.map(x=>x.close))
   const points = chart.map((p,i)=>`${i/(chart.length-1||1)*100},${96-(p.close-min)/(max-min||1)*84}`).join(' ')
@@ -238,18 +318,19 @@ function StockCard({data:d,saved,toggleWatch,loading,refresh,lastUpdated}) {
     <div className="stock-heading"><div><div className="symbol-line"><h2>{d.symbol}</h2><button className={`star-btn ${saved?'saved':''}`} onClick={toggleWatch}>{saved?<Star size={18} fill="currentColor"/>:<Star size={18}/>}</button></div><span className="muted tiny">NSE · Daily candles · As of {d.as_of}</span></div><button className="refresh-btn" onClick={refresh} disabled={loading}><RefreshCw size={16} className={loading?'spin':''}/></button></div>
     <div className="price-line"><strong>₹{fmt(d.price)}</strong><span className={d.change_pct>=0?'positive':'negative'}>{pct(d.change_pct)} today</span></div>
     <div className="chart-wrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#55e4a5" stopOpacity=".25"/><stop offset="100%" stopColor="#55e4a5" stopOpacity="0"/></linearGradient></defs><polygon points={`0,100 ${points} 100,100`} fill="url(#fade)"/><polyline points={points} fill="none" stroke="#55e4a5" strokeWidth="1.6" vectorEffect="non-scaling-stroke"/></svg><div className="chart-labels"><span>90 trading days</span><span>Latest close</span></div></div>
-    <div className={`signal-box ${d.score > 80 ? 'signal-enter' : d.score >= 50 ? 'signal-radar' : 'signal-no-trade'}`}>
+    <div className={`signal-box ${d.entry_ready ? 'signal-enter' : d.score >= 50 ? 'signal-radar' : 'signal-no-trade'}`}>
   <div>
     <span className="muted tiny">RULE-BASED SCORE</span>
     <div className="signal-title">
-      {d.score > 80 ? '🐂 ENTER' : d.score >= 50 ? '🔭 KEEP ON RADAR' : '🐻 NO TRADE'}
+      {d.entry_status || d.signal || 'WAIT FOR CONFIRMATION'}
     </div>
-    <small>{d.score > 80 ? 'Strong score — verify entry conditions' : d.score >= 50 ? 'Wait for stronger confirmation' : 'Setup does not qualify'}</small>
+    <small>{d.entry_ready ? 'All entry filters passed. Verify the live quote and your risk before acting.' : (d.entry_warnings || []).slice(0,2).join(' · ') || 'Setup does not currently qualify.'}</small>
   </div>
-  <div className={`score-ring ${d.score > 80 ? 'good' : d.score >= 50 ? 'mid' : 'bad'}`}>
-    <b>{d.score}</b><small>/100</small>
+  <div className={`score-ring ${d.entry_ready ? 'good' : d.score >= 50 ? 'mid' : 'bad'}`}>
+    <b>{d.score}</b><small>/90</small>
   </div>
 </div>
+    <button className="text-btn journal-log-btn" onClick={()=>logOpportunity(d)}>+ Log opportunity</button>
     <div className="target-grid"><div><span>10% target</span><b>₹{fmt(d.target_10pct)}</b><small>Not a forecast</small></div><div><span>Indicative stop</span><b>₹{fmt(d.indicative_stop)}</b><small>ATR-based reference</small></div><div><span>Reward / risk</span><b>{d.reward_risk==null?'—':`${fmt(d.reward_risk)}x`}</b><small>Before costs/slippage</small></div></div>
     <div className="section-title">Momentum & trend</div>
     <div className="metrics-grid">{[['RSI (14)',fmt(d.rsi14)],['ADX (14)',fmt(d.adx14)],['MACD',fmt(d.macd)],['Rel. volume',d.relative_volume==null?'—':`${fmt(d.relative_volume)}x`],['5-day return',pct(d.return_5d_pct)],['20-day return',pct(d.return_20d_pct)],['SMA 20',fmt(d.sma20)],['SMA 50',fmt(d.sma50)],['SMA 200',fmt(d.sma200)],['ATR (14)',fmt(d.atr14)]].map(([k,v])=><div className="metric" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
