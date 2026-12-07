@@ -33,6 +33,9 @@ function App() {
   const [btBusy, setBtBusy] = useState(false)
   const [btResult, setBtResult] = useState(null)
   const [btError, setBtError] = useState('')
+  const [scoreHistory, setScoreHistory] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('swingedge-score-history-v1') || '{}') } catch { return {} }
+  })
   const [journal, setJournal] = useState(() => {
     try { return JSON.parse(localStorage.getItem('swingedge-journal-v1') || '[]') } catch { return [] }
   })
@@ -52,6 +55,21 @@ async function load(sym=symbol) {
       if (!res.ok) throw new Error(body.detail || 'Unable to load this symbol.');
 
       setData(body);
+      setScoreHistory(current => {
+        const prior = current[body.symbol] || [];
+        const snapshot = {
+          capturedAt: new Date().toISOString(), asOf: body.as_of || null,
+          price: body.price, score: body.score, scoreMax: body.score_max || 90,
+          signal: body.entry_status || body.signal || 'Not recorded',
+          breakdown: body.score_breakdown || [], risks: body.risks || [],
+          marketSentiment: body.market_sentiment?.label || 'Unavailable'
+        };
+        const sameDate = prior.findIndex(item => item.asOf === snapshot.asOf);
+        const next = sameDate >= 0
+          ? prior.map((item,index) => index === sameDate ? snapshot : item)
+          : [...prior, snapshot];
+        return {...current, [body.symbol]: next.slice(-90)};
+      });
       setSymbol(body.symbol);
       setLastUpdated(new Date());
 
@@ -77,6 +95,7 @@ async function load(sym=symbol) {
   }, [auto, intervalSec, symbol, fundamentals, tab])
   useEffect(() => { localStorage.setItem('se15-watchlist', JSON.stringify(watchlist)) }, [watchlist])
   useEffect(() => { localStorage.setItem('swingedge-journal-v1', JSON.stringify(journal)) }, [journal])
+  useEffect(() => { localStorage.setItem('swingedge-score-history-v1', JSON.stringify(scoreHistory)) }, [scoreHistory])
   const closedJournal = journal.filter(t => t.status === 'Closed' && Number.isFinite(Number(t.entryPrice)) && Number.isFinite(Number(t.exitPrice)))
   const journalWins = closedJournal.filter(t => Number(t.exitPrice) > Number(t.entryPrice))
   const journalPnl = closedJournal.reduce((sum,t) => sum + (Number(t.exitPrice)-Number(t.entryPrice))*Number(t.quantity || 1), 0)
@@ -275,7 +294,7 @@ async function load(sym=symbol) {
           {suggestions.length>0 && <div className="suggestions">{suggestions.map(s=><button key={s} onClick={()=>{setQuery(s);load(s)}}>{s}<span>NSE</span></button>)}</div>}
         </section>
         {error && <div className="error-box">{error}</div>}
-        {data && <StockCard data={data} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated} logOpportunity={logOpportunity}/>}
+        {data && <StockCard data={data} history={scoreHistory[data.symbol] || []} saved={watchlist.includes(data.symbol)} toggleWatch={()=>toggleWatch(data.symbol)} loading={loading} refresh={()=>load(data.symbol)} lastUpdated={lastUpdated} logOpportunity={logOpportunity}/>}
 
 {hourlyData && <section className="panel">
   <h3>Hourly Trend · {hourlyData.symbol}</h3>
@@ -328,7 +347,7 @@ async function load(sym=symbol) {
     <footer><span><Wifi size={13}/> Daily data · May be delayed</span><span>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : 'Awaiting data'}</span></footer>
   </div>
 }
-function StockCard({data:d,saved,toggleWatch,loading,refresh,lastUpdated,logOpportunity}) {
+function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpdated,logOpportunity}) {
   const chart = d.chart || []
   const min = Math.min(...chart.map(x=>x.close)), max=Math.max(...chart.map(x=>x.close))
   const points = chart.map((p,i)=>`${i/(chart.length-1||1)*100},${96-(p.close-min)/(max-min||1)*84}`).join(' ')
@@ -348,6 +367,20 @@ function StockCard({data:d,saved,toggleWatch,loading,refresh,lastUpdated,logOppo
     <b>{d.score}</b><small>/90</small>
   </div>
 </div>
+    {history.length > 0 && <section className="panel score-history-panel">
+      <div className="section-title">Score history <span className="pill">{history.length} recorded days</span></div>
+      {history.length > 1 && <div className="metrics-grid">
+        <div className="metric"><span>Previous score</span><b>{history[history.length-2].score}/{history[history.length-2].scoreMax}</b></div>
+        <div className="metric"><span>Score movement</span><b className={d.score >= history[history.length-2].score ? 'positive' : 'negative'}>{d.score-history[history.length-2].score > 0 ? '+' : ''}{d.score-history[history.length-2].score} pts</b></div>
+      </div>}
+      <div className="score-history-list">{history.slice(-10).reverse().map((item,index)=><div className="score-history-row" key={item.asOf || item.capturedAt}>
+        <span>{item.asOf || new Date(item.capturedAt).toLocaleDateString('en-IN')}</span>
+        <b>{item.score}/{item.scoreMax}</b>
+        <span>{item.signal}</span>
+        <small>₹{fmt(item.price)} · Market: {item.marketSentiment}</small>
+      </div>)}</div>
+      <p className="muted tiny">One snapshot per trading date. Same-day refreshes update that day's record. History is stored in this browser on this device.</p>
+    </section>}
     <button className="text-btn journal-log-btn" onClick={()=>logOpportunity(d)}>+ Log opportunity</button>
     {Array.isArray(d.score_breakdown) && d.score_breakdown.length > 0 && <div className="panel score-breakdown-panel">
       <div className="section-title">Technical score breakdown <span className="pill">Existing rules · unchanged</span></div>
