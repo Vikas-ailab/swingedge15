@@ -437,12 +437,21 @@ async function load(sym=symbol) {
           const ranked = [...scanResults].sort((a,b) => Number(b.score ?? -1) - Number(a.score ?? -1)).slice(0,20);
           return ranked.length===0
             ? <p className="muted tiny">{top5Busy?'Loading ranked stocks…':'No ranked stocks available yet. Refresh to update.'}</p>
-            : <div className="top20-grid">{ranked.map((r,i)=><button className="top20-card" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}>
-                <span className="top20-rank">#{i+1}</span>
-                <b className="top20-symbol">{r.symbol}</b>
-                <span className="top20-price">₹{fmt(r.price)}</span>
-                <span className={`top20-score ${Number(r.score)>=80?'good':'mid'}`}>{fmt(r.score)}<small>/90</small></span>
-              </button>)}</div>;
+            : <div className="top20-table">
+              <div className="top20-table-head"><span>STOCK</span><span>SCORE</span><span>ACTION</span></div>
+              {ranked.map((r,i)=>{
+                const rawStatus = String(r.entry_status || r.signal || '').toUpperCase();
+                const action = r.entry_ready || rawStatus.includes('ENTRY CONDITIONS MET') ? 'ENTER'
+                  : rawStatus.includes('NO TRADE') ? 'AVOID'
+                  : rawStatus.includes('KEEP ON RADAR') ? 'RADAR'
+                  : 'WAIT';
+                return <button className="top20-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}>
+                  <span className="top20-stock"><b>{r.symbol}</b><small>₹{fmt(r.price)}</small></span>
+                  <span className={`top20-score ${Number(r.score)>=80?'good':'mid'}`}>{fmt(r.score)}<small>/90</small></span>
+                  <span className={`top20-action ${action.toLowerCase()}`}>{action}</span>
+                </button>;
+              })}
+            </div>;
         })()}
         <p className="top20-foot muted">Score is out of 90. Select any stock to view its detailed analysis. A high score does not by itself confirm an entry.</p>
       </section>}
