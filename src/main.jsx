@@ -237,12 +237,13 @@ async function load(sym=symbol) {
       btAutoRunRef.current = false;
       return;
     }
-    if (top5Busy || btBusy || btResult || btError || btAutoRunRef.current) return;
+    if (top5Busy || btBusy || btResult || btAutoRunRef.current) return;
     const readySymbols = [...new Set([...scanResults]
       .sort((a,b)=>Number(b.score??-1)-Number(a.score??-1))
       .slice(0,20).map(item=>item.symbol).filter(Boolean))];
     if (!readySymbols.length) return;
     btAutoRunRef.current = true;
+    setBtError('');
     runBacktest();
   }, [tab, btSource, top5Busy, btBusy, btResult, btError, scanResults]);
 
