@@ -418,3 +418,21 @@ main { width: 100%; }
 .journal-exit-toggle{margin:2px 0 0}
 .journal-exit-editor{margin-top:8px;padding-top:8px;border-top:1px solid #293b50}
 @media(max-width:480px){.journal-search-wrap{flex-wrap:wrap}.journal-search-wrap>input{flex-basis:100%}.journal-search-wrap>.secondary-btn{width:100%}.journal-open-position{gap:6px}.journal-open-position>div{padding:9px 6px}}
+
+
+/* Top 20: compact three-column ranked stock grid */
+.top20-panel{padding:15px}
+.top20-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top20-heading .section-title{margin:2px 0 3px;font-size:16px}
+.top20-heading p{margin:0}
+.top20-refresh{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:#172538;color:var(--green)}
+.top20-updated{font-size:9px!important;margin:12px 0 10px!important;line-height:1.4}
+.top20-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.top20-card{min-width:0;min-height:112px;padding:10px 8px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:#101a29;border:1px solid #26364b;border-radius:12px;transition:border-color .15s,background .15s}
+.top20-card:hover{border-color:#477565;background:#142235}
+.top20-rank{font-size:9px;color:var(--muted);font-weight:700}
+.top20-symbol{font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:#edf3fa}
+.top20-price{font-size:10px;color:#aab8c9;font-variant-numeric:tabular-nums}
+.top20-score{margin-top:auto;font:800 15px 'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.top20-score small{font:500 9px 'Inter',sans-serif;color:var(--muted);margin-left:2px}
+.top20-foot{font-size:9px!important;line-height:1.5;margin:13px 0 0!important}
