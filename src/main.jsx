@@ -351,7 +351,7 @@ async function load(sym=symbol) {
           <option value="manual">Manually select stocks</option>
         </select>
         {btSource==='top20'
-          ? <p className="muted tiny">Automatically tests the 20 highest-scoring stocks from the latest completed Top 20 scan. {scanResults.length ? 'Top 20 list is ready.' : 'Waiting for the Top 20 scan to load.'}</p>
+          ? <p className="muted tiny">Automatically tests the 20 highest-scoring stocks from the latest completed Top 20 scan. {scanResults.length ? 'Top 20 list is ready; the five-year backtest starts automatically.' : top5Busy ? 'Waiting for the Top 20 scan to finish; the backtest will start automatically.' : 'No qualifying stocks are available from the latest scan. Refresh the Top 20 scan and try again.'}</p>
           : <><div className="search-wrap">
               <div className="search-box"><Search size={18}/><input value={btSearchQuery} onChange={e=>{setBtSearchQuery(e.target.value);setBtShowSuggestions(true)}} placeholder="Company name or ticker (type 3 letters)"/></div>
               {btShowSuggestions && btSearchSuggestions.length>0 && <div className="suggestions">{btSearchSuggestions.map(item=><button key={item.symbol} onClick={()=>{setBtSymbols(old=>[...new Set([...old.split(',').map(x=>x.trim()).filter(Boolean),item.symbol])].join(','));setBtSearchQuery('');setBtShowSuggestions(false);setBtSearchSuggestions([]);setBtResult(null);setBtError('')}}><span className="suggestion-name">{item.name}</span><span className="suggestion-ticker">{item.symbol} · NSE</span></button>)}</div>}
