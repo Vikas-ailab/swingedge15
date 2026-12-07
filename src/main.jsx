@@ -329,7 +329,7 @@ async function load(sym=symbol) {
             {journalSuggestions.length>0 && <div className="journal-suggestions">{journalSuggestions.map(item=><button key={item.symbol} onClick={()=>addManualJournalStock(item)}><span>{item.name}</span><small>{item.symbol} · NSE</small></button>)}</div>}
           </div>
         </div>
-        <div className="section-title journal-list-title">Today's Top 5 recommendations <span className="pill">{top5.length} stocks</span></div>
+        <div className="section-title journal-list-title">Today's Top 5 recommendations <span className="pill">{Math.min(top5.length,5)} stocks</span></div>
         {top5Meta && <p className="muted tiny">{top5Meta}</p>}
         {top5Busy && top5.length===0 && <p className="muted">Loading the latest Top 5 list…</p>}
         {!top5Busy && top5.length===0 && <p className="muted">No Top 5 recommendations are available yet. Open Top 5 and refresh the shortlist.</p>}
