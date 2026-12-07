@@ -386,24 +386,19 @@ function StockCard({data:d,history=[],saved,toggleWatch,loading,refresh,lastUpda
     <b>{d.score}</b><small>/90</small>
   </div>
 </div>
-    <section className="panel decision-guidance-panel">
-      <div className="section-title">Entry decision &amp; risk plan</div>
-      <p className="muted tiny">{d.entry_ready ? 'All existing entry filters are satisfied. Verify the live quote and execution costs before placing an order.' : 'A strong score is not an automatic buy signal. The existing entry filters below explain what is still missing.'}</p>
-      <div className="metrics-grid">
-        <div className="metric"><span>Reference entry · latest close</span><b>₹{fmt(d.reward_risk_details?.reference_entry ?? d.price)}</b></div>
-        <div className="metric"><span>Stop-loss reference</span><b>₹{fmt(d.reward_risk_details?.stop_loss ?? d.indicative_stop)}</b></div>
-        <div className="metric"><span>10% target reference</span><b>₹{fmt(d.reward_risk_details?.target_price ?? d.target_10pct)}</b></div>
-        <div className="metric"><span>Potential risk / share</span><b>{d.reward_risk_details?.risk_per_share == null ? '—' : '₹' + fmt(d.reward_risk_details.risk_per_share)}</b></div>
-        <div className="metric"><span>Potential reward / share</span><b>{d.reward_risk_details?.potential_reward_per_share == null ? '—' : '₹' + fmt(d.reward_risk_details.potential_reward_per_share)}</b></div>
-        <div className="metric"><span>Reward-to-risk</span><b>{d.reward_risk == null ? '—' : fmt(d.reward_risk) + ' : 1'}</b></div>
+    <section className="panel decision-guidance-panel decision-compact">
+      <div className="decision-compact-head">
+        <div className="section-title">Entry plan</div>
+        <span className={d.entry_ready ? 'pill positive-pill' : 'pill'}>{d.entry_ready ? 'ENTRY FILTERS MET' : 'WAIT'}</span>
       </div>
-      <p className="muted tiny">Ratio = (target price − reference entry) ÷ (reference entry − stop-loss). The existing rule requires at least 2:1 against the 10% reference target, before costs and slippage.</p>
-      <div className="decision-checklist">
-        <b>{d.entry_ready ? 'Entry checklist · all passed' : 'What must change before entry'}</b>
-        {(d.entry_checklist || []).map((item,i)=><div className="decision-check-row" key={i}><span className={item.passed ? 'positive' : 'negative'}>{item.passed ? '✓' : '○'}</span><span>{item.condition}</span><small>{item.passed ? 'Met' : 'Not met'}</small></div>)}
-        {d.score < 80 && <div className="decision-check-row"><span className="negative">○</span><span>Setup score must reach the existing 80-point entry threshold</span><small>Not met</small></div>}
+      <div className="decision-levels">
+        <div><span>Entry reference</span><b>₹{fmt(d.reward_risk_details?.reference_entry ?? d.price)}</b></div>
+        <div><span>Stop-loss</span><b>₹{fmt(d.reward_risk_details?.stop_loss ?? d.indicative_stop)}</b></div>
+        <div><span>10% target</span><b>₹{fmt(d.reward_risk_details?.target_price ?? d.target_10pct)}</b></div>
+        <div><span>Reward : risk</span><b>{d.reward_risk == null ? '—' : fmt(d.reward_risk) + ' : 1'}</b></div>
       </div>
-      <p className="muted tiny">These are rule-based reference levels using daily data, not a live order instruction or guaranteed outcome. Confirm the current market price before trading.</p>
+      {!d.entry_ready && <div className="decision-blockers"><b>Why wait?</b><span>{(d.entry_checklist || []).filter(item => !item.passed).slice(0,3).map(item => item.condition).join(' · ') || (d.score < 80 ? 'Score below the existing 80-point entry threshold' : 'Entry confirmation is incomplete')}</span></div>}
+      <p className="muted tiny decision-footnote">Indicative levels from daily data, not live order prices. Existing score and entry rules are unchanged.</p>
     </section>
     {history.length > 0 && <section className="panel score-history-panel">
       <div className="section-title">Score history <span className="pill">{history.length} recorded days</span></div>
