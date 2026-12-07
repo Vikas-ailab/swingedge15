@@ -110,3 +110,24 @@ body, button, input, select, textarea {
 .brand { gap: 0; }
 .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: #142b2a; border: 1px solid rgba(112,230,178,.16); color: #82d9b5; box-shadow: none; }
 .brand-mark svg { width: 26px; height: 26px; display: block; }
+
+/* SwingEdge trade journal */
+.journal-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.journal-form-grid label{display:flex;flex-direction:column;gap:6px;color:#a8b6c9;font-size:11px;min-width:0}
+.journal-form-grid input{width:100%;min-width:0;background:#101a29;border:1px solid #2a3b50;border-radius:9px;padding:10px;color:#f4f7fb;font-size:12px;outline:none}
+.journal-form-grid input:focus{border-color:#55e4a5}
+.journal-stats{margin:12px 0 22px}
+.journal-trade{padding:14px 0;border-top:1px solid var(--line)}
+.journal-trade-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.journal-trade-head>div{display:flex;flex-direction:column;gap:4px}
+.journal-trade-head b{font-size:14px}
+.journal-trade-head small,.journal-levels,.journal-closed{font-size:10px;color:var(--muted)}
+.journal-open{font-size:10px;color:var(--green);background:#173b36;padding:5px 8px;border-radius:8px}
+.journal-levels{display:flex;gap:16px;margin:9px 0}
+.journal-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.secondary-btn{border:1px solid #385044;background:#172c2b;color:#b9f2d6;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:700}
+.journal-actions .primary-btn{margin:0;padding:9px 12px}
+.journal-closed{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+.journal-closed b{font-size:12px}
+.journal-log-btn{margin:0 0 18px;padding:9px 0}
+@media(max-width:420px){.journal-form-grid{grid-template-columns:1fr}.journal-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.journal-actions{gap:6px}}
