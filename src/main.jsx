@@ -292,7 +292,7 @@ async function load(sym=symbol) {
         <h1>Find your next<br/><em>trading opportunity.</em></h1>
         <p>Research-driven stock analysis and trading opportunities across the Nifty 500.</p>
       </section>
-      <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Scan</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='journal'?'active':''} onClick={()=>setTab('journal')}>Journal</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
+      <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Top 20</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='journal'?'active':''} onClick={()=>setTab('journal')}>Journal</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
         <div className="section-title">Top 5 opportunities</div>
         <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating shortlist…</>:<><Activity size={16}/> Refresh shortlist</>}</button>
@@ -428,23 +428,23 @@ async function load(sym=symbol) {
 
       </>}
       {tab==='scan' && <section className="panel scan-panel">
-        <div className="section-title">Nifty 500 market scan <span className="pill">Automatic</span></div>
-        <p className="muted tiny">SwingEdge scans the current Nifty 500 universe using its existing technical score and qualification rules. No ticker entry required.</p>
-        <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Scanning Nifty 500…</>:<><Activity size={16}/> Refresh full-market scan</>}</button>
+        <div className="section-title">Top 20 by technical score <span className="pill">Nifty 500</span></div>
+        <p className="muted tiny">The highest-scoring stocks from the latest completed Nifty 500 scan, ranked using SwingEdge's existing technical score. No manual ticker entry.</p>
+        <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating Top 20…</>:<><Activity size={16}/> Refresh Top 20</>}</button>
         {top5Meta && <p className="muted tiny">{top5Meta}</p>}
-        <div className="scan-filters">
-          <button className={scanFilter==='all'?'active':''} onClick={()=>setScanFilter('all')}>All candidates</button>
-          <button className={scanFilter==='ready'?'active':''} onClick={()=>setScanFilter('ready')}>Entry ready</button>
-          <button className={scanFilter==='near'?'active':''} onClick={()=>setScanFilter('near')}>Near entry</button>
-        </div>
         {(() => {
-          const filtered = scanResults.filter(r => scanFilter==='ready' ? r.entry_ready : scanFilter==='near' ? !r.entry_ready : true);
-          return <><div className="scan-head"><b>{filtered.length} qualifying candidates</b>{scanResults.length>0 && <button className="text-btn" onClick={exportCSV}><Download size={15}/> CSV</button>}</div>
-          {filtered.length===0 ? <p className="muted">{top5Busy?'Results will appear as the scan progresses.':'No candidates in this category yet. Refresh the full-market scan to update results.'}</p> :
-          <div className="result-list">{filtered.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}><span className="result-symbol">{r.symbol}<small>{r.entry_ready?'ENTRY READY':r.signal || 'WAIT'} · {r.as_of || 'Latest available session'}</small></span><span className="result-metrics"><b>₹{fmt(r.price)}</b><small>Stop ₹{fmt(r.indicative_stop)}</small></span><span className={`score ${r.score>=68?'good':'mid'}`}>{r.score}/90</span></button>)}</div>}</>;
+          const ranked = [...scanResults].sort((a,b) => Number(b.score ?? -1) - Number(a.score ?? -1)).slice(0,20);
+          return <>
+            <div className="scan-head"><b>{ranked.length} highest-scoring stocks</b></div>
+            {ranked.length===0 ? <p className="muted">{top5Busy?'Stocks will appear as scan results become available.':'No scan results are available yet. Refresh Top 20 to start updating the market list.'}</p> :
+              <div className="result-list">{ranked.map((r,i)=><button className="result-row" key={r.symbol} onClick={()=>{setTab('analyze');setQuery(r.symbol);load(r.symbol)}}>
+                <span className="result-symbol">{String(i+1).padStart(2,'0')}. {r.symbol}<small>{r.entry_ready?'ENTRY READY':r.signal || 'WAIT'} · {r.as_of || 'Latest available session'}</small></span>
+                <span className="result-metrics"><b>₹{fmt(r.price)}</b><small>{r.entry_ready?'Entry filters met':'Confirmation pending'}</small></span>
+                <span className={`score ${r.score>=80?'good':'mid'}`}>{r.score}/90</span>
+              </button>)}</div>}
+          </>;
         })()}
-        {scanErrors.map((e,i)=><p className="error-inline" key={i}>{e.symbol}: {e.error}</p>)}
-        <p className="muted tiny">Daily-candle data from the available provider may be delayed. The existing 90-point score and entry rules are unchanged.</p>
+        <p className="muted tiny">Rank is based on the existing technical score out of 90. A high score alone is not an entry signal; existing entry filters remain decisive. Data may be delayed and the timestamp above indicates scan freshness.</p>
       </section>}
       
       {tab==='watchlist' && <section className="panel"><div className="section-title">Your watchlist</div><p className="muted">Saved on this device.</p>{watchlist.length===0?<p className="muted">No saved stocks yet. Add one from Analyze.</p>:watchlist.map(s=><div className="watch-row" key={s}><button onClick={()=>{setTab('analyze');setQuery(s);load(s)}}><b>{s}</b><small>Open analysis</small></button><button className="icon-btn" onClick={()=>toggleWatch(s)} aria-label={`Remove ${s}`}><StarOff size={17}/></button></div>)}</section>}
