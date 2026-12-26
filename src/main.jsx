@@ -340,7 +340,7 @@ async function load(sym=symbol) {
         <h1>Find your next<br/><em>trading opportunity.</em></h1>
         <p>Research-driven stock analysis and trading opportunities across the Nifty 500.</p>
       </section>
-      <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Top 20</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='journal'?'active':''} onClick={()=>setTab('journal')}>Journal</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
+      <nav className="tabs"><button className={tab==='top5'?'active':''} onClick={()=>setTab('top5')}>Top 5</button><button className={tab==='analyze'?'active':''} onClick={()=>setTab('analyze')}>Analyze</button><button className={tab==='scan'?'active':''} onClick={()=>setTab('scan')}>Top 20</button><button className={tab==='backtest'?'active':''} onClick={()=>setTab('backtest')}>Backtest</button><button className={tab==='watchlist'?'active':''} onClick={()=>setTab('watchlist')}>Saved <span className="count">{watchlist.length}</span></button></nav>
       {tab==='top5' && <section className="panel">
         <div className="section-title">Top 5 opportunities</div>
         <button className="primary-btn full" onClick={()=>loadTop5(true)} disabled={top5Busy}>{top5Busy?<><RefreshCw className="spin" size={16}/> Updating shortlist…</>:<><Activity size={16}/> Refresh shortlist</>}</button>
@@ -391,80 +391,6 @@ async function load(sym=symbol) {
           {btResult.errors?.map(e=><p className="error-inline" key={e.symbol}>{e.symbol}: {e.error}</p>)}
           <p className="muted tiny backtest-foot">{btResult.validation} Portfolio returns are not calculated; overlapping trades are not independent. Current shortlist testing can have survivorship bias.</p>
         </>}
-      </section>}
-      {tab==='journal' && <section className="panel journal-panel">
-        <div className="journal-intro">
-          <div><div className="section-title">Top 5 trade tracker</div><p className="muted tiny">Track whether you acted on each recommendation. Your trade details stay separate from the reference price.</p></div>
-          <span className="pill">Device saved</span>
-        </div>
-        <div className="metrics-grid journal-stats">
-          <div className="metric"><span>Bought</span><b>{journal.filter(t=>t.bought && t.status!=='Closed').length}</b></div>
-          <div className="metric"><span>Closed trades</span><b>{closedJournal.length}</b></div>
-          <div className="metric"><span>Win rate</span><b>{closedJournal.length ? `${journalWinRate}%` : '—'}</b></div>
-          <div className="metric"><span>Realised P&amp;L</span><b className={journalPnl>=0?'positive':'negative'}>₹{fmt(journalPnl)}</b></div>
-        </div>
-        <div className="journal-manual-add">
-          <div className="section-title">Track another stock</div>
-          <p className="muted tiny">Add any NSE-listed stock, even if it is not in today's Top 5. If it doesn't appear in search, enter its NSE ticker (Choice International: CHOICEIN).</p>
-          <div className="journal-search-wrap">
-            <input value={journalSearch} onChange={e=>setJournalSearch(e.target.value)} placeholder="Search company or NSE ticker (e.g. CHOICEIN)" onKeyDown={e=>{if(e.key==='Enter' && journalSuggestions.length) addManualJournalStock(journalSuggestions[0]);}}/>
-            <button className="secondary-btn" onClick={()=>addManualJournalStock(journalSearch)}>Add stock</button>
-            {journalSuggestions.length>0 && <div className="journal-suggestions">{journalSuggestions.map(item=><button key={item.symbol} onClick={()=>addManualJournalStock(item)}><span>{item.name}</span><small>{item.symbol} · NSE</small></button>)}</div>}
-          </div>
-        </div>
-        <div className="section-title journal-list-title">Today's Top 5 recommendations <span className="pill">{Math.min(top5.length,5)} stocks</span></div>
-        {top5Meta && <p className="muted tiny">{top5Meta}</p>}
-        {top5Busy && top5.length===0 && <p className="muted">Loading the latest Top 5 list…</p>}
-        {!top5Busy && top5.length===0 && <p className="muted">No Top 5 recommendations are available yet. Open Top 5 and refresh the shortlist.</p>}
-        <div className="journal-top5-list">
-          {[...top5.slice(0,5), ...journal.filter(t=>!top5.some(s=>s.symbol===t.symbol)).map(t=>({symbol:t.symbol,score:t.score,price:t.referencePrice,as_of:t.recommendationDate,manual:true}))].map((stock,index)=>{
-            const record=getJournalRecord(stock);
-            return <article className="journal-stock-card" key={stock.symbol}>
-              <div className="journal-stock-head">
-                <div className="journal-stock-identity"><span className="journal-rank">{String(index+1).padStart(2,'0')}</span><div><b>{stock.symbol}</b><small>Score {stock.score ?? '—'} / 90 · Ref ₹{fmt(stock.price)}</small></div></div>
-                <span className="journal-signal">{stock.entry_ready ? 'Entry filters met' : 'Watch'}</span>
-              </div>
-              {!record ? <div className="journal-question">
-                <b>Did you buy this stock?</b>
-                <div className="journal-actions">
-                  <button className="primary-btn" onClick={()=>recordTop5Decision(stock,true)}>Yes, I bought</button>
-                  <button className="secondary-btn" onClick={()=>recordTop5Decision(stock,false)}>No, not bought</button>
-                </div>
-              </div> : record.status==='Not bought' ? <div className="journal-state-row"><span className="journal-not-bought">Not bought</span><button className="text-btn" onClick={()=>updateJournal(record.id,{bought:true,status:'Awaiting entry'})}>I bought it later</button></div>
-              : record.status==='Closed' ? <div className="journal-result">
-                <div className="journal-result-main"><span>Realised return</span><b className={Number(record.exitPrice)>=Number(record.entryPrice)?'positive':'negative'}>{pct((Number(record.exitPrice)/Number(record.entryPrice)-1)*100)}</b></div>
-                <div className="journal-result-grid"><span>Profit / loss <b className={Number(record.exitPrice)>=Number(record.entryPrice)?'positive':'negative'}>₹{fmt((Number(record.exitPrice)-Number(record.entryPrice))*Number(record.quantity||0))}</b></span><span>Holding period <b>{tradingDaysBetween(record.entryDate,record.exitDate)} trading days</b></span><span>Buy date <b>{record.entryDate}</b></span><span>Exit date <b>{record.exitDate}</b></span></div>
-              </div> : <div className="journal-entry-form">
-                {record.status==='Awaiting entry' ? <>
-                  <div className="journal-step-label"><span>YOUR POSITION</span><span className="journal-bought">Bought · Entry pending</span></div>
-                  <div className="journal-form-grid">
-                    <label>Buy price (₹)<input type="number" min="0" step="0.05" value={record.entryPrice ?? ''} onChange={e=>updateJournal(record.id,{entryPrice:e.target.value})} placeholder="Actual buy price"/></label>
-                    <label>Quantity<input type="number" min="1" step="1" value={record.quantity ?? ''} onChange={e=>updateJournal(record.id,{quantity:e.target.value})} placeholder="Shares"/></label>
-                    <label className="journal-date-field">Entry date<input type="date" value={record.entryDate || ''} max={localToday()} onChange={e=>updateJournal(record.id,{entryDate:e.target.value})}/></label>
-                  </div>
-                  <button className="primary-btn full" disabled={!(Number(record.entryPrice)>0)||!(Number(record.quantity)>0)||!record.entryDate} onClick={()=>updateJournal(record.id,{status:'Open'})}>Save buy details</button>
-                </> : <>
-                  <div className="journal-open-position">
-                    <div><span>BUY PRICE</span><b>₹{fmt(record.entryPrice)}</b></div>
-                    <div><span>QUANTITY</span><b>{fmt(record.quantity)}</b></div>
-                    <div><span>ENTRY DATE</span><b>{record.entryDate}</b></div>
-                  </div>
-                  <button className="secondary-btn full journal-exit-toggle" onClick={()=>setExpandedExitId(expandedExitId===record.id?null:record.id)}>{expandedExitId===record.id ? 'Hide exit details' : '＋ Add exit details'}</button>
-                  {expandedExitId===record.id && <div className="journal-exit-editor">
-                    <div className="journal-step-label journal-exit-label"><span>EXIT DETAILS</span><span>Update when you sell</span></div>
-                    <div className="journal-form-grid">
-                      <label>Exit price (₹)<input type="number" min="0" step="0.05" value={record.exitPrice ?? ''} onChange={e=>updateJournal(record.id,{exitPrice:e.target.value})} placeholder="Actual sell price"/></label>
-                      <label className="journal-date-field">Exit date<input type="date" value={record.exitDate || ''} min={record.entryDate || undefined} max={localToday()} onChange={e=>updateJournal(record.id,{exitDate:e.target.value})}/></label>
-                    </div>
-                    <button className="primary-btn full" disabled={!(Number(record.exitPrice)>0)||!record.exitDate||record.exitDate<record.entryDate} onClick={()=>closeJournalTrade(record)}>Record exit &amp; calculate return</button>
-                  </div>}
-                </>}
-              </div>}
-            </article>
-          })}
-        </div>
-
-        <p className="muted tiny journal-footnote">Trading days count weekdays between entry and exit; NSE market holidays are not deducted. Journal data is saved in this browser on this device.</p>
       </section>}
       {tab==='analyze' && <>
         <section className="search-wrap">
